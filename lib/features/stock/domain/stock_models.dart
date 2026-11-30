@@ -24,15 +24,24 @@ String qtyLabel(double q) {
 }
 
 class StockSettings {
-  const StockSettings({required this.enabled, required this.canManage, required this.canDispatch});
+  const StockSettings({
+    required this.enabled,
+    required this.canManage,
+    required this.canDispatch,
+    this.trackSerials = false,
+  });
   final bool enabled;
   final bool canManage;
   final bool canDispatch;
+
+  /// Every piece is scanned in (at unloading) and out (on dispatch).
+  final bool trackSerials;
 
   factory StockSettings.fromJson(Map<String, dynamic> j) => StockSettings(
         enabled: j['enabled'] == true,
         canManage: j['canManage'] == true,
         canDispatch: j['canDispatch'] == true,
+        trackSerials: j['trackSerials'] == true,
       );
 }
 
@@ -51,6 +60,9 @@ class StockLine {
     required this.received,
     required this.dispatched,
     required this.balance,
+    this.scanned = 0,
+    this.inStock = 0,
+    this.short = 0,
   });
 
   final String entryId;
@@ -65,6 +77,15 @@ class StockLine {
   final double received;
   final double dispatched;
   final double balance;
+
+  /// Barcode tracking: labels scanned in on this line, those still in stock
+  /// (what can be dispatched), and pieces never scanned.
+  final int scanned;
+  final int inStock;
+  final int short;
+
+  /// Pieces the invoice says came in (scans cannot go above this).
+  int get pieces => received.floor();
 
   /// Identifies the line across reloads (what the server keys it by).
   String get key => '$entryId|${poNumber ?? ''}|${materialCode ?? ''}';
@@ -84,8 +105,79 @@ class StockLine {
         received: _d(j['received']),
         dispatched: _d(j['dispatched']),
         balance: _d(j['balance']),
+        scanned: _i(j['scanned']),
+        inStock: _i(j['inStock']),
+        short: _i(j['short']),
       );
 }
+
+/// One label (piece): where it came in, and where it went.
+class StockSerial {
+  const StockSerial({
+    required this.id,
+    required this.serial,
+    required this.countSheetNo,
+    required this.invoiceNo,
+    this.vendorName,
+    this.poNumber,
+    this.materialCode,
+    required this.scannedHow,
+    this.scannedAt,
+    this.scannedBy,
+    required this.inStock,
+    this.dispatchedAt,
+    this.outGateEntryNo,
+    this.dcNo,
+    this.partyName,
+    this.gatedOutAt,
+  });
+
+  final String id;
+  final String serial;
+  final String countSheetNo;
+  final String invoiceNo;
+  final String? vendorName;
+  final String? poNumber;
+  final String? materialCode;
+  final String scannedHow;
+  final DateTime? scannedAt;
+  final String? scannedBy;
+  final bool inStock;
+  final DateTime? dispatchedAt;
+  final String? outGateEntryNo;
+  final String? dcNo;
+  final String? partyName;
+  final DateTime? gatedOutAt;
+
+  /// Came in on this line (invoice + PO + material)?
+  bool isOn(StockLine l) =>
+      countSheetNo == l.countSheetNo &&
+      invoiceNo == l.invoiceNo &&
+      (poNumber ?? '') == (l.poNumber ?? '') &&
+      (materialCode ?? '') == (l.materialCode ?? '');
+
+  factory StockSerial.fromJson(Map<String, dynamic> j) => StockSerial(
+        id: _s(j['id']),
+        serial: _s(j['serial']),
+        countSheetNo: _s(j['countSheetNo']),
+        invoiceNo: _s(j['invoiceNo']),
+        vendorName: _sn(j['vendorName']),
+        poNumber: _sn(j['poNumber']),
+        materialCode: _sn(j['materialCode']),
+        scannedHow: _s(j['scannedHow']).isEmpty ? 'camera' : _s(j['scannedHow']),
+        scannedAt: _t(j['scannedAt']),
+        scannedBy: _sn(j['scannedBy']),
+        inStock: j['inStock'] == true,
+        dispatchedAt: _t(j['dispatchedAt']),
+        outGateEntryNo: _sn(j['outGateEntryNo']),
+        dcNo: _sn(j['dcNo']),
+        partyName: _sn(j['partyName']),
+        gatedOutAt: _t(j['gatedOutAt']),
+      );
+}
+
+/// "Trimmed, inner spaces gone, upper case" -- how the server stores a label.
+String serialKey(String raw) => raw.replaceAll(RegExp(r'\s+'), '').toUpperCase();
 
 class StockDispatchLine {
   const StockDispatchLine({required this.invoiceNo, this.poNumber, this.materialCode, required this.qty});
@@ -153,6 +245,9 @@ class StockSheet {
     required this.lines,
     this.dispatchCount = 0,
     this.dispatches = const [],
+    this.scanned = 0,
+    this.inStock = 0,
+    this.short = 0,
   });
 
   final String countSheetNo;
@@ -166,6 +261,9 @@ class StockSheet {
   final List<StockLine> lines;
   final int dispatchCount;
   final List<StockDispatch> dispatches;
+  final int scanned;
+  final int inStock;
+  final int short;
 
   factory StockSheet.fromJson(Map<String, dynamic> j) {
     final dispatches = _list(j['dispatches']).map(StockDispatch.fromJson).toList();
@@ -182,6 +280,9 @@ class StockSheet {
       // The list sends a count; one sheet's page sends the dispatches.
       dispatchCount: j['dispatches'] is num ? _i(j['dispatches']) : dispatches.length,
       dispatches: dispatches,
+      scanned: _i(j['scanned']),
+      inStock: _i(j['inStock']),
+      short: _i(j['short']),
     );
   }
 }

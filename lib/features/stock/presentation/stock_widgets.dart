@@ -40,6 +40,38 @@ class StockTotalsRow extends StatelessWidget {
   }
 }
 
+/// Can this line be dispatched now? With barcode tracking only scanned pieces
+/// still in stock can go.
+bool stockLineCanGo(StockLine l, {required bool tracking}) => tracking ? l.inStock > 0 : l.balance > 0;
+
+/// "Scanned 7 / 10 · 3 short" (barcode tracking).
+class ScanProgress extends StatelessWidget {
+  const ScanProgress({super.key, required this.scanned, required this.pieces, required this.inStock});
+  final int scanned;
+  final int pieces;
+  final int inStock;
+
+  @override
+  Widget build(BuildContext context) {
+    final short = (pieces - scanned).clamp(0, pieces);
+    final color = short == 0 ? stockGreen : Colors.orange.shade800;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.qr_code_2_rounded, size: 15, color: color),
+          const SizedBox(width: 4),
+          Text(
+            'Scanned $scanned / $pieces${short > 0 ? ' · $short short' : ''} · $inStock in stock',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class StockMessage extends StatelessWidget {
   const StockMessage({super.key, required this.icon, required this.text, this.color, this.action});
   final IconData icon;

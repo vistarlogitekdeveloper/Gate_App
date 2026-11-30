@@ -25,16 +25,29 @@ final stockSettingsProvider = FutureProvider<StockSettings?>((ref) async {
 
 /// One line of a dispatch: how much from which invoice line.
 class DispatchLineInput {
-  const DispatchLineInput({required this.line, required this.qty});
+  const DispatchLineInput({required this.line, required this.qty, this.serials = const []});
   final StockLine line;
   final double qty;
+
+  /// Barcode tracking: the labels scanned out (qty = how many).
+  final List<String> serials;
 
   Map<String, dynamic> toJson() => {
         'entryId': line.entryId,
         'poNumber': line.poNumber ?? '',
         'materialCode': line.materialCode ?? '',
         'qty': qty,
+        if (serials.isNotEmpty) 'serials': serials,
       };
+}
+
+/// After a scan in: the line's progress.
+class ScanInResult {
+  const ScanInResult({required this.serial, required this.scanned, required this.pieces, required this.short});
+  final String serial;
+  final int scanned;
+  final int pieces;
+  final int short;
 }
 
 class StockRepository {
@@ -61,6 +74,52 @@ class StockRepository {
 
   Future<void> setEnabled(bool enabled) =>
       _call(() async => _api.putRaw('/stock/settings', data: {'enabled': enabled}));
+
+  /// Admin: track each piece by its barcode (scan in / scan out).
+  Future<void> setTrackSerials(bool on) =>
+      _call(() async => _api.putRaw('/stock/settings', data: {'trackSerials': on}));
+
+  /// Scan one piece's label into an invoice line.
+  Future<ScanInResult> scanIn(StockLine line, String serial, {bool typed = false}) => _call(() async {
+        final data = _map(await _api.postRaw('/stock/serials', data: {
+          'entryId': line.entryId,
+          'poNumber': line.poNumber ?? '',
+          'materialCode': line.materialCode ?? '',
+          'serial': serial,
+          'how': typed ? 'typed' : 'camera',
+        }));
+        final s = data['serial'] is Map ? data['serial'] as Map : const {};
+        final l = data['line'] is Map ? data['line'] as Map : const {};
+        int n(Object? v) => v is num ? v.toInt() : 0;
+        return ScanInResult(
+          serial: (s['serial'] ?? serial).toString(),
+          scanned: n(l['scanned']),
+          pieces: l['received'] is num ? (l['received'] as num).floor() : line.pieces,
+          short: n(l['short']),
+        );
+      });
+
+  /// Take back a wrong scan (only while the piece is in stock).
+  Future<void> removeScan(String id) =>
+      _call(() async => _api.deleteRaw('/stock/serials/${Uri.encodeComponent(id)}'));
+
+  /// Labels scanned in on one invoice line, newest first.
+  Future<List<StockSerial>> serials(StockLine line) => _call(() async {
+        final res = await _api.getRaw('/stock/serials', queryParameters: {
+          'entryId': line.entryId,
+          'poNumber': line.poNumber ?? '',
+          'materialCode': line.materialCode ?? '',
+        });
+        final data = res['data'];
+        return data is List ? data.whereType<Map<String, dynamic>>().map(StockSerial.fromJson).toList() : <StockSerial>[];
+      });
+
+  /// Every time this label came in, newest first (empty: never scanned in).
+  Future<List<StockSerial>> lookup(String serial) => _call(() async {
+        final data = _map(await _api.getRaw('/stock/serials/lookup', queryParameters: {'serial': serial}));
+        final h = data['history'];
+        return h is List ? h.whereType<Map<String, dynamic>>().map(StockSerial.fromJson).toList() : <StockSerial>[];
+      });
 
   /// open: count sheets with a balance left; otherwise all.
   Future<StockPage> list({bool open = true, String? search, int page = 1, int limit = 20}) => _call(() async {

@@ -6,6 +6,7 @@ import '../../../core/ui/widgets/vistar_card.dart';
 import '../data/stock_repository.dart';
 import '../domain/stock_models.dart';
 import 'dispatch_page.dart';
+import 'scan_in_page.dart';
 import 'stock_widgets.dart';
 
 /// One count sheet's stock: every invoice line (received, dispatched, balance)
@@ -51,9 +52,11 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
     final mob = isMobile(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final canDispatch = ref.watch(stockSettingsProvider).valueOrNull?.canDispatch ?? false;
+    final settings = ref.watch(stockSettingsProvider).valueOrNull;
+    final canDispatch = settings?.canDispatch ?? false;
+    final tracking = settings?.trackSerials ?? false;
     final s = _sheet;
-    final open = s?.lines.where((l) => l.balance > 0).toList() ?? const <StockLine>[];
+    final open = s?.lines.where((l) => stockLineCanGo(l, tracking: tracking)).toList() ?? const <StockLine>[];
     return Scaffold(
       appBar: AppBar(title: Text('Stock · Count Sheet ${widget.countSheetNo}')),
       floatingActionButton: canDispatch && open.isNotEmpty
@@ -119,11 +122,27 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
                                   ),
                                   const SizedBox(height: 4),
                                   StockTotalsRow(received: l.received, dispatched: l.dispatched, balance: l.balance, dense: true),
+                                  if (tracking) ScanProgress(scanned: l.scanned, pieces: l.pieces, inStock: l.inStock),
                                 ],
                               ),
                             ),
-                            if (canDispatch && l.balance > 0)
-                              TextButton(onPressed: () => _dispatch([l]), child: const Text('Dispatch')),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (canDispatch && tracking)
+                                  TextButton.icon(
+                                    onPressed: () async {
+                                      final changed = await Navigator.of(context)
+                                          .push<bool>(MaterialPageRoute(builder: (_) => ScanInPage(line: l)));
+                                      if (changed == true) _load();
+                                    },
+                                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                                    label: Text(l.scanned < l.pieces ? 'Scan in' : 'Labels'),
+                                  ),
+                                if (canDispatch && stockLineCanGo(l, tracking: tracking))
+                                  TextButton(onPressed: () => _dispatch([l]), child: const Text('Dispatch')),
+                              ],
+                            ),
                           ],
                         ),
                       ),
