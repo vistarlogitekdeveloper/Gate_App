@@ -76,6 +76,15 @@ class CountSheetPdfService {
     }
   }
 
+  /// Is this Knorr-Bremse's organisation? In production it is the one with
+  /// code DEFAULT (its name does not say Knorr-Bremse); any organisation whose
+  /// code or name mentions Knorr / Bremse counts too.
+  static bool isKnorrBremse(String orgCode, String orgName) {
+    if (orgCode.trim().toUpperCase() == 'DEFAULT') return true;
+    final key = '$orgCode $orgName'.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
+    return key.contains('knorr') || key.contains('bremse');
+  }
+
   /// Builds the PDF for [countSheetNo] from its gate entries.
   static Future<Uint8List> build({
     required String countSheetNo,
@@ -86,10 +95,9 @@ class CountSheetPdfService {
     DateTime? printedAt,
   }) async {
     final vistar = await _asset(_vistarLogo);
-    // The sheet is Knorr-Bremse's Receipt And Put Away Sheet: it always
-    // carries their logo. (It used to depend on the organisation's code or
-    // name, which in production do not mention Knorr-Bremse.)
-    final client = await _asset(_knorrBremseLogo);
+    // Knorr-Bremse's logo only on Knorr-Bremse's sheets; other organisations
+    // (e.g. SSIPL) print the Vistar logo with their own name.
+    final client = isKnorrBremse(orgCode, orgName) ? await _asset(_knorrBremseLogo) : null;
     final at = (printedAt ?? DateTime.now()).toLocal();
     countSheetNo = _safe(countSheetNo);
     printedBy = _safe(printedBy);
