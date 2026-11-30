@@ -122,6 +122,12 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
     final mob = isMobile(context);
     final result = _result;
     final sheets = result?.sheets ?? const <CountSheetSummary>[];
+    // Stock on (settings arrived after the list): fetch the stock line too.
+    ref.listen<AsyncValue<StockSettings?>>(stockSettingsProvider, (prev, next) {
+      if ((next.valueOrNull?.enabled ?? false) && !(prev?.valueOrNull?.enabled ?? false) && _result != null) {
+        _loadStock(_requestSeq, _result!.sheets.map((s) => s.countSheetNo).toList());
+      }
+    });
 
     return Scaffold(
       backgroundColor: Colors.transparent,

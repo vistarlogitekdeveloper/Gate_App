@@ -31,7 +31,7 @@ void main() {
       expect(cols.where((c) => c.numeric), isNotEmpty, reason: '${k.name} has a qty column');
     }
     expect(stockReportColumns(StockReportKind.balance).map((c) => c.header).toList().sublist(9),
-        ['Received Qty', 'Dispatched Qty', 'Balance Qty']);
+        ['Received Qty', 'Dispatched Qty', 'Balance Qty', 'Labels In Stock']);
     expect(StockReportKind.balance.usesRange, isFalse);
     expect(StockReportKind.outward.usesRange, isTrue);
   });
@@ -40,9 +40,9 @@ void main() {
     final cols = stockReportColumns(StockReportKind.balance);
     final first = [for (final c in cols) c.value(balanceRows.first)];
     expect(first[0], '00001');
-    expect(first.sublist(9), [100, 60, 40]);
+    expect(first.sublist(9, 12), [100, 60, 40]);
     final totals = stockReportTotals(StockReportKind.balance, balanceRows);
-    expect(totals.sublist(9), [112.5, 60, 52.5]);
+    expect(totals.sublist(9, 12), [112.5, 60, 52.5]);
     expect(totals.first, isNull);
     expect(stockReportCellText(52.5), '52.5');
     expect(stockReportCellText(40), '40');

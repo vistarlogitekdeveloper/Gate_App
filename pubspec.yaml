@@ -32,7 +32,7 @@ dependencies:
   file_picker: ^8.1.2
 
   # ---------- QR / Barcode Scanning (mobile only) ----------
-  mobile_scanner: ^5.2.3
+  mobile_scanner: ^7.4.2
 
   # ---------- On-device text recognition (scan-to-autofill) ----------
   # Reads the challan ON THE PHONE before upload. Free, no API key, and the

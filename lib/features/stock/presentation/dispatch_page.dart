@@ -7,6 +7,7 @@ import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../data/stock_repository.dart';
 import '../domain/stock_models.dart';
+import 'scan_out_page.dart';
 
 /// Dispatch stock: the lines chosen (one or several count sheets), how much of
 /// each, and the vehicle taking them. Saving makes one Gate Out entry; security
@@ -32,6 +33,9 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
   late List<StockLine> _lines;
   late final Map<String, TextEditingController> _qty;
   bool _saving = false;
+  // Barcode tracking: the labels scanned out per line (qty = how many).
+  final Map<String, List<String>> _labels = {};
+  bool get _tracking => ref.read(stockSettingsProvider).valueOrNull?.trackSerials ?? false;
 
   @override
   void initState() {
@@ -50,7 +54,16 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
 
   double? _parse(String s) => double.tryParse(s.trim());
 
-  double get _total => _lines.fold(0.0, (sum, l) => sum + (_parse(_qty[l.key]!.text) ?? 0));
+  double _qtyOf(StockLine l) =>
+      _tracking ? (_labels[l.key]?.length ?? 0).toDouble() : (_parse(_qty[l.key]!.text) ?? 0);
+
+  double get _total => _lines.fold(0.0, (sum, l) => sum + _qtyOf(l));
+
+  Future<void> _scanOut(StockLine l) async {
+    final labels = await Navigator.of(context).push<List<String>>(
+        MaterialPageRoute(builder: (_) => ScanOutPage(line: l, already: _labels[l.key] ?? const [])));
+    if (labels != null && mounted) setState(() => _labels[l.key] = labels);
+  }
 
   Future<void> _pickDate() async {
     final d = await showDatePicker(
@@ -65,6 +78,17 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
   Future<void> _save() async {
     if (!(_form.currentState?.validate() ?? false)) return;
     if (_lines.isEmpty) return;
+    if (_tracking) {
+      final missing = _lines.where((l) => (_labels[l.key] ?? const []).isEmpty).toList();
+      if (missing.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.redAccent,
+          content: Text('Scan the labels of ${missing.map((l) => l.title).join(', ')} (or leave it out).'),
+        ));
+        return;
+      }
+    }
     setState(() => _saving = true);
     try {
       final result = await ref.read(stockRepositoryProvider).dispatch(
@@ -76,7 +100,12 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
             driverContactNo: _driver.text.trim(),
             documentDate: _date,
             remarks: _remarks.text.trim(),
-            lines: [for (final l in _lines) DispatchLineInput(line: l, qty: _parse(_qty[l.key]!.text)!)],
+            lines: [
+              for (final l in _lines)
+                _tracking
+                    ? DispatchLineInput(line: l, qty: _qtyOf(l), serials: _labels[l.key] ?? const [])
+                    : DispatchLineInput(line: l, qty: _parse(_qty[l.key]!.text)!),
+            ],
           );
       if (!mounted) return;
       await showDialog<void>(
@@ -164,12 +193,26 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
                               style: muted,
                             ),
                             if (l.description != null) Text(l.description!, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text('Balance ${qtyLabel(l.balance)}${l.uom == null ? '' : ' ${l.uom}'}',
+                            Text(
+                                _tracking
+                                    ? '${l.inStock} scanned piece${l.inStock == 1 ? '' : 's'} in stock'
+                                    : 'Balance ${qtyLabel(l.balance)}${l.uom == null ? '' : ' ${l.uom}'}',
                                 style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF2E7D32))),
+                            if (_tracking && (_labels[l.key] ?? const []).isNotEmpty)
+                              Text((_labels[l.key]!).join(', '), style: muted, maxLines: 2, overflow: TextOverflow.ellipsis),
                           ],
                         ),
                       ),
                       const SizedBox(width: 10),
+                      if (_tracking)
+                        FilledButton.tonalIcon(
+                          onPressed: _saving ? null : () => _scanOut(l),
+                          icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                          label: Text((_labels[l.key] ?? const []).isEmpty
+                              ? 'Scan labels'
+                              : '${_labels[l.key]!.length} scanned'),
+                        )
+                      else
                       SizedBox(
                         width: 110,
                         child: TextFormField(

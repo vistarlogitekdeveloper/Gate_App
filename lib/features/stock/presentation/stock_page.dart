@@ -13,6 +13,7 @@ import '../domain/stock_models.dart';
 import 'dispatch_page.dart';
 import 'stock_sheet_page.dart';
 import 'stock_reports_page.dart';
+import 'label_lookup_page.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
 import '../../../core/auth/user_role.dart';
@@ -79,7 +80,8 @@ class _StockScreenState extends ConsumerState<StockScreen> {
         _loading = false;
         // Keep ticks only on lines still listed, at their new balance.
         final lines = {for (final s in p.sheets) for (final l in s.lines) l.key: l};
-        _picked.removeWhere((k, _) => !lines.containsKey(k) || lines[k]!.balance <= 0);
+        final tracking = ref.read(stockSettingsProvider).valueOrNull?.trackSerials ?? false;
+        _picked.removeWhere((k, _) => !lines.containsKey(k) || !stockLineCanGo(lines[k]!, tracking: tracking));
         for (final k in _picked.keys.toList()) {
           _picked[k] = lines[k]!;
         }
@@ -150,6 +152,36 @@ class _StockScreenState extends ConsumerState<StockScreen> {
     }
   }
 
+  Future<void> _setTracking(bool on) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(on ? 'Track each piece by barcode?' : 'Stop tracking by barcode?'),
+        content: Text(on
+            ? 'The warehouse scans the label of every piece while unloading (Stock → count sheet → Scan in), and a '
+                'dispatch scans the label of every piece going out. Only scanned pieces can be dispatched.'
+            : 'Dispatches go back to typing a quantity. Labels already scanned stay in the history.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(on ? 'Switch on' : 'Switch off')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ref.read(stockRepositoryProvider).setTrackSerials(on);
+      ref.invalidate(stockSettingsProvider);
+      if (mounted) _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.redAccent,
+        content: Text(e.toString().replaceFirst('Exception: ', '')),
+      ));
+    }
+  }
+
   Future<void> _dispatch(List<StockLine> lines) async {
     final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => DispatchPage(lines: lines)));
     if (done == true) {
@@ -166,12 +198,23 @@ class _StockScreenState extends ConsumerState<StockScreen> {
   @override
   Widget build(BuildContext context) {
     final mob = isMobile(context);
+    // Opened before the sign-in was restored, the first load found stock
+    // "off": load again once the settings say it is on (or tracking changes).
+    ref.listen<AsyncValue<StockSettings?>>(stockSettingsProvider, (prev, next) {
+      final was = prev?.valueOrNull;
+      final now = next.valueOrNull;
+      if ((now?.enabled ?? false) &&
+          (!(was?.enabled ?? false) || was?.trackSerials != now?.trackSerials)) {
+        _load();
+      }
+    });
     final settingsAsync = ref.watch(stockSettingsProvider);
     final settings = settingsAsync.valueOrNull;
     final enabled = settings?.enabled ?? false;
     final canDispatch = settings?.canDispatch ?? false;
     final picked = _picked.values.toList();
-    final pickedQty = picked.fold<double>(0, (s, l) => s + l.balance);
+    final tracking = settings?.trackSerials ?? false;
+    final pickedQty = picked.fold<double>(0, (s, l) => s + (tracking ? l.inStock : l.balance));
     final session = ref.watch(sessionControllerProvider);
     final canReport = session is Authenticated && session.role.isAdminOrWarehouseManager;
 
@@ -185,10 +228,22 @@ class _StockScreenState extends ConsumerState<StockScreen> {
             PopupMenuButton<String>(
               tooltip: 'Settings',
               icon: const Icon(Icons.tune_rounded),
-              onSelected: (_) => _setEnabled(!enabled),
+              onSelected: (v) => v == 'serials' ? _setTracking(!tracking) : _setEnabled(!enabled),
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'toggle', child: Text(enabled ? 'Switch off Stock & dispatch' : 'Switch on Stock & dispatch')),
+                if (enabled)
+                  CheckedPopupMenuItem(
+                    value: 'serials',
+                    checked: tracking,
+                    child: const Text('Track each piece by barcode'),
+                  ),
               ],
+            ),
+          if (enabled && tracking)
+            IconButton(
+              tooltip: 'Find a label',
+              icon: const Icon(Icons.manage_search_rounded),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LabelLookupPage())),
             ),
           if (enabled && canReport)
             IconButton(
@@ -308,6 +363,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                             child: _SheetCard(
                               sheet: s,
                               canDispatch: canDispatch,
+                              tracking: tracking,
                               picked: _picked,
                               onToggle: (l, on) => setState(() => on ? _picked[l.key] = l : _picked.remove(l.key)),
                               onOpen: () => _openSheet(s.countSheetNo),
@@ -333,6 +389,7 @@ class _SheetCard extends StatelessWidget {
   const _SheetCard({
     required this.sheet,
     required this.canDispatch,
+    required this.tracking,
     required this.picked,
     required this.onToggle,
     required this.onOpen,
@@ -340,6 +397,7 @@ class _SheetCard extends StatelessWidget {
 
   final StockSheet sheet;
   final bool canDispatch;
+  final bool tracking;
   final Map<String, StockLine> picked;
   final void Function(StockLine, bool) onToggle;
   final VoidCallback onOpen;
@@ -391,7 +449,7 @@ class _SheetCard extends StatelessWidget {
                 if (canDispatch)
                   Checkbox(
                     value: picked.containsKey(l.key),
-                    onChanged: l.balance > 0 ? (v) => onToggle(l, v == true) : null,
+                    onChanged: stockLineCanGo(l, tracking: tracking) ? (v) => onToggle(l, v == true) : null,
                   ),
                 Expanded(
                   child: Padding(
@@ -406,6 +464,7 @@ class _SheetCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         StockTotalsRow(received: l.received, dispatched: l.dispatched, balance: l.balance, dense: true),
+                        if (tracking) ScanProgress(scanned: l.scanned, pieces: l.pieces, inStock: l.inStock),
                       ],
                     ),
                   ),

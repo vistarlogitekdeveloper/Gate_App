@@ -71,6 +71,7 @@ List<StockReportColumn> stockReportColumns(StockReportKind kind) => switch (kind
           StockReportColumn('Received Qty', (r) => _n(r['received']), numeric: true),
           StockReportColumn('Dispatched Qty', (r) => _n(r['dispatched']), numeric: true),
           StockReportColumn('Balance Qty', (r) => _n(r['balance']), numeric: true),
+          StockReportColumn('Labels Scanned', (r) => _n(r['scanned']), numeric: true),
         ],
       StockReportKind.outward => [
           StockReportColumn('Dispatched On', (r) => _dt(r['dispatchedAt'])),
@@ -91,6 +92,7 @@ List<StockReportColumn> stockReportColumns(StockReportKind kind) => switch (kind
           StockReportColumn('Qty', (r) => _n(r['qty']), numeric: true),
           StockReportColumn('Gated Out On', (r) => _dt(r['gatedOutAt']) ?? 'Not yet'),
           StockReportColumn('Dispatched By', (r) => r['createdBy']),
+          StockReportColumn('Labels', (r) => r['serials']),
         ],
       StockReportKind.balance => [
           StockReportColumn('Count Sheet', (r) => r['countSheetNo']),
@@ -105,6 +107,7 @@ List<StockReportColumn> stockReportColumns(StockReportKind kind) => switch (kind
           StockReportColumn('Received Qty', (r) => _n(r['received']), numeric: true),
           StockReportColumn('Dispatched Qty', (r) => _n(r['dispatched']), numeric: true),
           StockReportColumn('Balance Qty', (r) => _n(r['balance']), numeric: true),
+          StockReportColumn('Labels In Stock', (r) => _n(r['inStock']), numeric: true),
         ],
     };
 
