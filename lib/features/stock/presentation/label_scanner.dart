@@ -43,6 +43,23 @@ class _LabelScannerState extends State<LabelScanner> {
       detectionSpeed: DetectionSpeed.normal,
       facing: CameraFacing.back,
       returnImage: false,
+      // Thin 1D labels (e.g. Code 128 "TK12LB260620015") need pixels: ask
+      // for full HD (a laptop webcam otherwise opens at 640x480).
+      cameraResolution: const Size(1920, 1080),
+      // The kinds of codes piece labels use; fewer kinds = more tries a second.
+      formats: const [
+        BarcodeFormat.code128,
+        BarcodeFormat.code39,
+        BarcodeFormat.code93,
+        BarcodeFormat.codabar,
+        BarcodeFormat.ean13,
+        BarcodeFormat.ean8,
+        BarcodeFormat.upcA,
+        BarcodeFormat.upcE,
+        BarcodeFormat.itf14,
+        BarcodeFormat.qrCode,
+        BarcodeFormat.dataMatrix,
+      ],
     );
   }
 
@@ -97,7 +114,21 @@ class _LabelScannerState extends State<LabelScanner> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  MobileScanner(controller: cam, onDetect: _onDetect),
+                  MobileScanner(
+                    controller: cam,
+                    onDetect: _onDetect,
+                    errorBuilder: (context, error) => Container(
+                      color: Colors.black87,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'Camera unavailable (${error.errorCode.name}). Allow the camera for this site, '
+                        'or use a scanner gun / type the label below.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ),
                   Center(
                     child: Container(
                       width: 260,

@@ -113,7 +113,7 @@ class _EInvoiceQrScannerPageState extends State<EInvoiceQrScannerPage> {
           MobileScanner(
             controller: _controller,
             onDetect: _onDetect,
-            errorBuilder: (context, error, child) {
+            errorBuilder: (context, error) {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
