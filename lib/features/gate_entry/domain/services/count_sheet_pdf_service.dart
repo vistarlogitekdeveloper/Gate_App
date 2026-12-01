@@ -80,7 +80,10 @@ class CountSheetPdfService {
   /// code DEFAULT (its name does not say Knorr-Bremse); any organisation whose
   /// code or name mentions Knorr / Bremse counts too.
   static bool isKnorrBremse(String orgCode, String orgName) {
-    if (orgCode.trim().toUpperCase() == 'DEFAULT') return true;
+    // Knorr-Bremse's Gate organisation: code DEFAULT, renamed KB (2026-12-01)
+    // to match QR Dispatch.
+    final code = orgCode.trim().toUpperCase();
+    if (code == 'DEFAULT' || code == 'KB') return true;
     final key = '$orgCode $orgName'.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
     return key.contains('knorr') || key.contains('bremse');
   }
