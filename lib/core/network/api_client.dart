@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'api_response.dart';
 
@@ -159,6 +161,28 @@ class ApiClient {
       throw Exception(_extractErrorMessage(e));
     } catch (e) {
       throw Exception(e.toString());
+    }
+  }
+
+  /// POST that answers with a file (e.g. a PDF): its bytes. An error answer
+  /// is still JSON, read from the bytes for its message.
+  Future<List<int>> postBytes(String path, {dynamic data}) async {
+    try {
+      final response = await _dio.post<List<int>>(
+        path,
+        data: data,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      if (body is List<int>) {
+        try {
+          final json = jsonDecode(utf8.decode(body));
+          if (json is Map && json['message'] != null) throw Exception(json['message'].toString());
+        } on FormatException catch (_) {}
+      }
+      throw Exception(_extractErrorMessage(e));
     }
   }
 

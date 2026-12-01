@@ -22,6 +22,8 @@ import '../ui/widgets/app_scaffold.dart';
 import '../../features/vehicle_reports/presentation/vehicles_at_gate_page.dart';
 import '../../features/vehicle_tracking/presentation/vehicle_tracking_page.dart';
 import '../../features/stock/presentation/stock_page.dart';
+import '../../features/supervisor/presentation/supervisor_page.dart';
+import '../../features/put_away/presentation/put_away_page.dart';
 
 /// Reports each screen the router shows to usage analytics (by route
 /// pattern; see Telemetry.screen).
@@ -61,7 +63,26 @@ final routerProvider = Provider<GoRouter>((ref) {
       final role = session is Authenticated ? session.role : null;
 
       if (!authed && !goingToLogin) return '/login';
-      if (authed && goingToLogin) return '/app/dashboard';
+      // Supervisor and Put away have one screen of their own (plus vehicle
+      // tracking for the supervisor); everything else sends them home.
+      final home = homeFor(role);
+      if (authed && goingToLogin) return home;
+      if (role == UserRole.supervisor &&
+          !state.matchedLocation.startsWith('/app/supervisor') &&
+          !state.matchedLocation.startsWith('/app/trips')) {
+        return home;
+      }
+      if (role == UserRole.putAway && !state.matchedLocation.startsWith('/app/put-away')) {
+        return home;
+      }
+      // Admin only, besides those two roles.
+      if ((state.matchedLocation.startsWith('/app/supervisor') ||
+              state.matchedLocation.startsWith('/app/put-away')) &&
+          role != UserRole.admin &&
+          role != UserRole.supervisor &&
+          role != UserRole.putAway) {
+        return '/app/dashboard';
+      }
       if (role == UserRole.gateSecurity &&
           (state.matchedLocation == '/app/reconciliation' ||
               state.matchedLocation == '/app/reports')) {
@@ -123,6 +144,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 case 9:
                   context.go('/app/stock');
                   break;
+                case 10:
+                  context.go('/app/supervisor');
+                  break;
+                case 11:
+                  context.go('/app/put-away');
+                  break;
               }
             },
             child: child,
@@ -165,6 +192,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           // Stock per count sheet and dispatch against it (admin switches it on).
           GoRoute(
+            path: '/app/supervisor',
+            builder: (context, state) => const SupervisorScreen(),
+          ),
+          GoRoute(
+            path: '/app/put-away',
+            builder: (context, state) => const PutAwayScreen(),
+          ),
+          GoRoute(
             path: '/app/stock',
             builder: (context, state) => const StockScreen(),
           ),
@@ -188,8 +223,17 @@ int _indexFromLocation(String location) {
   if (location.startsWith('/app/at-gate')) return 7;
   if (location.startsWith('/app/trips')) return 8;
   if (location.startsWith('/app/stock')) return 9;
+  if (location.startsWith('/app/supervisor')) return 10;
+  if (location.startsWith('/app/put-away')) return 11;
   return 0;
 }
+
+/// Where a role lands after sign-in.
+String homeFor(UserRole? role) => switch (role) {
+      UserRole.supervisor => '/app/supervisor',
+      UserRole.putAway => '/app/put-away',
+      _ => '/app/dashboard',
+    };
 
 /// Forces router refresh when session changes
 class _RouterRefresh extends ChangeNotifier {
