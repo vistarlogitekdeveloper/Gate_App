@@ -73,6 +73,8 @@ void main() {
   test('the Knorr-Bremse logo only on Knorr-Bremse sheets', () async {
     expect(CountSheetPdfService.isKnorrBremse('DEFAULT', 'Default Organization'), isTrue,
         reason: 'production KB organisation');
+    expect(CountSheetPdfService.isKnorrBremse('KB', 'Default Organization'), isTrue,
+        reason: 'the same organisation after its code became KB');
     expect(CountSheetPdfService.isKnorrBremse('KB-PUNE', 'Knorr-Bremse Systems'), isTrue);
     expect(CountSheetPdfService.isKnorrBremse('SSIPL', 'SSIPL'), isFalse);
     expect(CountSheetPdfService.isKnorrBremse('CYT', 'Cytiva India Pvt Ltd'), isFalse);
