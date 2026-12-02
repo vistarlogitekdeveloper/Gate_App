@@ -3,7 +3,10 @@ enum UserRole {
   warehouseExecutive('Warehouse Executive'),
   warehouseManager('Warehouse Manager'),
   whMgr('WH Mgr'),
-  admin('Admin');
+  admin('Admin'),
+  // Migration 292: dock in / out and invoice check; where accepted qty went.
+  supervisor('Supervisor'),
+  putAway('Put Away');
 
   final String label;
   const UserRole(this.label);
@@ -35,6 +38,11 @@ enum UserRole {
       case 'admin':
       case 'administrator':
         return UserRole.admin;
+      case 'supervisor':
+        return UserRole.supervisor;
+      case 'put_away':
+      case 'putaway':
+        return UserRole.putAway;
       default:
         return null;
     }

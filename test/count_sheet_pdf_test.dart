@@ -70,17 +70,31 @@ void main() {
     await _maybeWrite('count-sheet-knorr.pdf', bytes);
   });
 
-  test('any organisation prints the Knorr-Bremse logo', () async {
-    final bytes = await CountSheetPdfService.build(
-      countSheetNo: '00007',
-      entries: _entries().take(2).toList(),
-      orgCode: 'CYT',
-      orgName: 'Cytiva India Pvt Ltd',
-      printedBy: 'Gopal Guard',
-    );
-    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-    expect(bytes.length, greaterThan(20000), reason: 'carries the logo images');
-    await _maybeWrite('count-sheet-other-org.pdf', bytes);
+  test('the Knorr-Bremse logo only on Knorr-Bremse sheets', () async {
+    expect(CountSheetPdfService.isKnorrBremse('DEFAULT', 'Default Organization'), isTrue,
+        reason: 'production KB organisation');
+    expect(CountSheetPdfService.isKnorrBremse('KB', 'Default Organization'), isTrue,
+        reason: 'the same organisation after its code became KB');
+    expect(CountSheetPdfService.isKnorrBremse('KB-PUNE', 'Knorr-Bremse Systems'), isTrue);
+    expect(CountSheetPdfService.isKnorrBremse('SSIPL', 'SSIPL'), isFalse);
+    expect(CountSheetPdfService.isKnorrBremse('CYT', 'Cytiva India Pvt Ltd'), isFalse);
+
+    Future<int> size(String code, String name) async {
+      final bytes = await CountSheetPdfService.build(
+        countSheetNo: '00002',
+        entries: _entries().take(2).toList(),
+        orgCode: code,
+        orgName: name,
+        printedBy: 'Gopal Guard',
+      );
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      if (code == 'SSIPL') await _maybeWrite('count-sheet-ssipl.pdf', bytes);
+      return bytes.length;
+    }
+
+    final kb = await size('DEFAULT', 'Default Organization');
+    final other = await size('SSIPL', 'SSIPL');
+    expect(kb - other, greaterThan(5000), reason: 'only the KB sheet carries the KB logo image');
   });
 
   test('one vehicle, several vendors: builds, with each invoice vendor', () async {
