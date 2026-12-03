@@ -144,6 +144,11 @@ class VttRepository {
   Future<void> reorderCheckpoints(List<String> ids) =>
       _call(() async => _api.postRaw('$_base/checkpoints/reorder', data: {'ids': ids}));
 
+  /// The roles that record this checkpoint (empty = everyone).
+  Future<void> setRecordRoles(String id, List<String> roles) => _call(() async {
+        await _api.patchRaw('$_base/checkpoints/${Uri.encodeComponent(id)}', data: {'recordRoles': roles});
+      });
+
   Future<void> setCheckpointUsers(String id, List<String> userIds) => _call(() async {
         await _api.putRaw('$_base/checkpoints/${Uri.encodeComponent(id)}/users', data: {'userIds': userIds});
       });

@@ -97,6 +97,15 @@ class VttTarget {
   final int minutes;
 }
 
+/// Roles an admin can choose to record a checkpoint (admins always can).
+const vttRecordRoles = <String, String>{
+  'gate_security': 'Gate security',
+  'supervisor': 'Supervisor',
+  'warehouse_executive': 'Warehouse executive',
+  'warehouse_manager': 'Warehouse manager',
+  'wh_manager': 'Warehouse manager (reports only)',
+};
+
 class VttCheckpoint {
   const VttCheckpoint({
     required this.id,
@@ -109,6 +118,7 @@ class VttCheckpoint {
     this.used = false,
     this.users = const [],
     this.targets = const [],
+    this.recordRoles = const [],
   });
 
   final String id;
@@ -121,6 +131,19 @@ class VttCheckpoint {
   final bool used;
   final List<VttUser> users;
   final List<VttTarget> targets;
+
+  /// The roles the admin chose to record it (server keys); empty = everyone
+  /// who records checkpoints, unless people are named in [users].
+  final List<String> recordRoles;
+
+  /// "Gate security", "Supervisor + 1 person", "anyone may record".
+  String get whoRecords {
+    final parts = [
+      ...recordRoles.map((r) => vttRecordRoles[r] ?? r),
+      if (users.isNotEmpty) '${users.length} ${users.length == 1 ? 'person' : 'people'}',
+    ];
+    return parts.isEmpty ? 'anyone may record' : 'recorded by ${parts.join(' + ')}';
+  }
 
   /// The all-vehicles target, if any.
   int? get defaultTarget {
@@ -147,6 +170,9 @@ class VttCheckpoint {
         autoSource: _sn(j['autoSource']),
         used: _b(j['used']),
         users: _list(j['users']).map(VttUser.fromJson).toList(),
+        recordRoles: (j['recordRoles'] is List ? j['recordRoles'] as List : const [])
+            .map((e) => e.toString())
+            .toList(),
         targets: _list(j['targets'])
             .map((t) => VttTarget(categoryId: _sn(t['categoryId']), minutes: _i(t['minutes']) ?? 0))
             .where((t) => t.minutes > 0)

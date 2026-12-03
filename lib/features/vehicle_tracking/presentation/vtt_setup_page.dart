@@ -312,7 +312,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
       ].join(' · '),
       [
         c.autoSource == null ? 'Recorded by a tap' : 'Filled by ${vttAutoSources[c.autoSource]?.toLowerCase()}',
-        c.users.isEmpty ? 'anyone may record' : '${c.users.length} assigned',
+        c.whoRecords,
         if (!first) target == null ? 'no target' : 'target ${durationLabel(target)}${own > 0 ? ' (+$own by category)' : ''}',
       ].join(' · '),
     ].join('\n');
@@ -507,47 +507,76 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
   }
 
   Future<void> _editUsers(VttCheckpoint c) async {
+    final roles = c.recordRoles.toSet();
     final picked = c.users.map((u) => u.id).toSet();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text('Who records "${c.name}"'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Nobody ticked: anyone who records checkpoints may record it. Admins always can.'),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final u in _users)
-                        CheckboxListTile(
-                          dense: true,
-                          value: picked.contains(u.id),
-                          title: Text(u.name),
-                          subtitle: Text(u.role.replaceAll('_', ' ')),
-                          onChanged: (v) => setLocal(() => v == true ? picked.add(u.id) : picked.remove(u.id)),
-                        ),
-                    ],
+        builder: (ctx, setLocal) {
+          final theme = Theme.of(ctx);
+          final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+          return AlertDialog(
+            title: Text('Who records "${c.name}"'),
+            content: SizedBox(
+              width: 440,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Roles', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('e.g. Gate In / Gate Out: Gate security; Dock In / Dock Out: Supervisor.', style: muted),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final e in vttRecordRoles.entries)
+                      FilterChip(
+                        label: Text(e.value),
+                        selected: roles.contains(e.key),
+                        onSelected: (v) => setLocal(() => v ? roles.add(e.key) : roles.remove(e.key)),
+                      ),
+                  ]),
+                  const SizedBox(height: 16),
+                  Text('People (optional)', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('Ticked people may record it too, whatever their role.', style: muted),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final u in _users)
+                          CheckboxListTile(
+                            dense: true,
+                            value: picked.contains(u.id),
+                            title: Text(u.name),
+                            subtitle: Text(vttRecordRoles[u.role] ?? u.role.replaceAll('_', ' ')),
+                            onChanged: (v) => setLocal(() => v == true ? picked.add(u.id) : picked.remove(u.id)),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    roles.isEmpty && picked.isEmpty
+                        ? 'Nothing chosen: anyone who records checkpoints may record it. Admins always can.'
+                        : 'Only the chosen roles and people (and admins) get the button for it.',
+                    style: muted?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
-          ],
-        ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+            ],
+          );
+        },
       ),
     );
     if (ok != true || !mounted) return;
-    await _do(() => _repo.setCheckpointUsers(c.id, picked.toList()), done: 'Saved who records ${c.name}');
+    await _do(() async {
+      await _repo.setRecordRoles(c.id, vttRecordRoles.keys.where(roles.contains).toList());
+      await _repo.setCheckpointUsers(c.id, picked.toList());
+    }, done: 'Saved who records ${c.name}');
   }
 
   Future<void> _editTargets(VttCheckpoint c, {required bool first}) async {
