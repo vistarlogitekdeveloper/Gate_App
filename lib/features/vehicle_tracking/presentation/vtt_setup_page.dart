@@ -30,6 +30,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
 
   final _windowCtrl = TextEditingController();
   final _amberCtrl = TextEditingController();
+  final _hoursCtrl = TextEditingController();
 
   VttRepository get _repo => ref.read(vttRepositoryProvider);
   List<VttCheckpoint> get _active => _checkpoints.where((c) => c.isActive).toList();
@@ -47,6 +48,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
     _tabs.dispose();
     _windowCtrl.dispose();
     _amberCtrl.dispose();
+    _hoursCtrl.dispose();
     super.dispose();
   }
 
@@ -68,6 +70,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
         _users = results[4] as List<VttUser>;
         _windowCtrl.text = '${_settings!.reviseWindowHours}';
         _amberCtrl.text = '${_settings!.amberPercent}';
+        _hoursCtrl.text = _fmtHours(_settings!.defaultHoursPerDay);
         _loading = false;
         _error = null;
       });
@@ -312,7 +315,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
       ].join(' · '),
       [
         c.autoSource == null ? 'Recorded by a tap' : 'Filled by ${vttAutoSources[c.autoSource]?.toLowerCase()}',
-        c.users.isEmpty ? 'anyone may record' : '${c.users.length} assigned',
+        c.whoRecords,
         if (!first) target == null ? 'no target' : 'target ${durationLabel(target)}${own > 0 ? ' (+$own by category)' : ''}',
       ].join(' · '),
     ].join('\n');
@@ -507,47 +510,76 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
   }
 
   Future<void> _editUsers(VttCheckpoint c) async {
+    final roles = c.recordRoles.toSet();
     final picked = c.users.map((u) => u.id).toSet();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text('Who records "${c.name}"'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Nobody ticked: anyone who records checkpoints may record it. Admins always can.'),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final u in _users)
-                        CheckboxListTile(
-                          dense: true,
-                          value: picked.contains(u.id),
-                          title: Text(u.name),
-                          subtitle: Text(u.role.replaceAll('_', ' ')),
-                          onChanged: (v) => setLocal(() => v == true ? picked.add(u.id) : picked.remove(u.id)),
-                        ),
-                    ],
+        builder: (ctx, setLocal) {
+          final theme = Theme.of(ctx);
+          final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+          return AlertDialog(
+            title: Text('Who records "${c.name}"'),
+            content: SizedBox(
+              width: 440,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Roles', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('e.g. Gate In / Gate Out: Gate security; Dock In / Dock Out: Supervisor.', style: muted),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final e in vttRecordRoles.entries)
+                      FilterChip(
+                        label: Text(e.value),
+                        selected: roles.contains(e.key),
+                        onSelected: (v) => setLocal(() => v ? roles.add(e.key) : roles.remove(e.key)),
+                      ),
+                  ]),
+                  const SizedBox(height: 16),
+                  Text('People (optional)', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('Ticked people may record it too, whatever their role.', style: muted),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final u in _users)
+                          CheckboxListTile(
+                            dense: true,
+                            value: picked.contains(u.id),
+                            title: Text(u.name),
+                            subtitle: Text(vttRecordRoles[u.role] ?? u.role.replaceAll('_', ' ')),
+                            onChanged: (v) => setLocal(() => v == true ? picked.add(u.id) : picked.remove(u.id)),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    roles.isEmpty && picked.isEmpty
+                        ? 'Nothing chosen: anyone who records checkpoints may record it. Admins always can.'
+                        : 'Only the chosen roles and people (and admins) get the button for it.',
+                    style: muted?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
-          ],
-        ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+            ],
+          );
+        },
       ),
     );
     if (ok != true || !mounted) return;
-    await _do(() => _repo.setCheckpointUsers(c.id, picked.toList()), done: 'Saved who records ${c.name}');
+    await _do(() async {
+      await _repo.setRecordRoles(c.id, vttRecordRoles.keys.where(roles.contains).toList());
+      await _repo.setCheckpointUsers(c.id, picked.toList());
+    }, done: 'Saved who records ${c.name}');
   }
 
   Future<void> _editTargets(VttCheckpoint c, {required bool first}) async {
@@ -639,7 +671,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
           children: [
             for (final k in _categories)
               InputChip(
-                label: Text(k.name),
+                label: Text(k.targetTripMinutes == null ? k.name : '${k.name} · ${durationLabel(k.targetTripMinutes)} trip'),
                 isEnabled: k.isActive,
                 onPressed: _busy ? null : () => _editCategory(k),
               ),
@@ -695,6 +727,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
   Future<void> _editCategory(VttCategory? k) async {
     final nameCtrl = TextEditingController(text: k?.name ?? '');
     final descCtrl = TextEditingController(text: k?.description ?? '');
+    final targetCtrl = TextEditingController(text: k?.targetTripMinutes?.toString() ?? '');
     var active = k?.isActive ?? true;
     final ok = await showDialog<bool>(
       context: context,
@@ -714,6 +747,17 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
                 controller: descCtrl,
                 maxLength: 200,
                 decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder()),
+              ),
+              TextField(
+                controller: targetCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Target trip time (minutes)',
+                  helperText: 'Dashboard utilization. Blank = the sum of the checkpoint targets.',
+                  helperMaxLines: 2,
+                  border: OutlineInputBorder(),
+                ),
               ),
               if (k != null)
                 SwitchListTile(
@@ -738,10 +782,18 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
     );
     final name = nameCtrl.text.trim();
     final desc = descCtrl.text.trim();
+    final target = int.tryParse(targetCtrl.text.trim());
     nameCtrl.dispose();
     descCtrl.dispose();
+    targetCtrl.dispose();
     if (ok != true || !mounted) return;
-    await _do(() => _repo.saveCategory(id: k?.id, name: name, description: desc, isActive: k == null ? null : active),
+    if (target != null && (target < 1 || target > 10080)) {
+      vttSnack(context, 'Target trip time must be 1 to 10080 minutes.', error: true);
+      return;
+    }
+    await _do(
+        () => _repo.saveCategory(
+            id: k?.id, name: name, description: desc, isActive: k == null ? null : active, targetTripMinutes: target),
         done: 'Category saved');
   }
 
@@ -901,6 +953,19 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
                 ),
               ),
               const SizedBox(height: 16),
+              TextField(
+                controller: _hoursCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                decoration: const InputDecoration(
+                  labelText: 'Hours available per day (default)',
+                  helperText: 'Dashboard: hours a vehicle is available each day when its own "hours per day" is blank '
+                      '(Setup → Vehicles). Used for occupancy and utilization.',
+                  helperMaxLines: 3,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
               Align(
                 alignment: Alignment.centerRight,
                 child: FilledButton(
@@ -909,11 +974,17 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
                       : () {
                           final w = int.tryParse(_windowCtrl.text.trim());
                           final a = int.tryParse(_amberCtrl.text.trim());
+                          final h = double.tryParse(_hoursCtrl.text.trim());
                           if (w == null || a == null) {
                             vttSnack(context, 'Enter whole numbers.', error: true);
                             return;
                           }
-                          _do(() => _repo.saveSettings(reviseWindowHours: w, amberPercent: a), done: 'Rules saved');
+                          if (h == null || h <= 0 || h > 24) {
+                            vttSnack(context, 'Hours available per day must be more than 0 and at most 24.', error: true);
+                            return;
+                          }
+                          _do(() => _repo.saveSettings(reviseWindowHours: w, amberPercent: a, defaultHoursPerDay: h),
+                              done: 'Rules saved');
                         },
                   child: const Text('Save rules'),
                 ),
@@ -926,4 +997,6 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
       ],
     );
   }
+
+  static String _fmtHours(double h) => h == h.roundToDouble() ? h.toStringAsFixed(0) : h.toStringAsFixed(1);
 }

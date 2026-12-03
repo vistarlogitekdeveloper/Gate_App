@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../models/count_sheet_locations.dart';
 import '../models/gate_entry.dart';
 
 /// The printed count sheet: the client's "Receipt And Put Away Sheet".
@@ -38,6 +39,8 @@ class CountSheetPdfService {
   static final _time = DateFormat('hh:mm a');
   static final _dateTime = DateFormat('dd MMM yyyy, hh:mm a');
   static final _qty = NumberFormat('#,##0.###');
+  static final _shortDate = DateFormat('dd MMM');
+  static final _shortTime = DateFormat('HH:mm');
 
   /// Rows on the sheet are padded with numbered blanks up to this many, so
   /// there is always room to write in an extra line at the dock.
@@ -96,6 +99,8 @@ class CountSheetPdfService {
     required String orgName,
     required String printedBy,
     DateTime? printedAt,
+    // Where each item went (put away) or, until then, suggested LX02 bins.
+    CountSheetLocations? locations,
   }) async {
     final vistar = await _asset(_vistarLogo);
     // Knorr-Bremse's logo only on Knorr-Bremse's sheets; other organisations
@@ -120,12 +125,19 @@ class CountSheetPdfService {
             poNumber: _safe(item.poNumber),
             qty: item.challanQty,
             uom: _safe(item.uom),
+            locations: locations?.lineFor(e.id, item.poNumber, item.materialCode),
           ));
         }
       }
     }
     final totalQty = lines.fold<num>(0, (sum, l) => sum + (l.qty ?? 0));
-    final rowCount = lines.length < _minRows ? _minRows : lines.length;
+    final subRows = lines.fold<int>(0, (n, l) => n + _locationRowCount(l));
+    final blankRows = _minRows - lines.length - subRows;
+    final rowCount = lines.length + (blankRows > 0 ? blankRows : 0);
+    final putAwayTotal = lines.fold<num?>(null, (sum, l) {
+      final p = l.locations;
+      return p == null || p.places.isEmpty ? sum : (sum ?? 0) + p.putAway;
+    });
 
     final first = sorted.isNotEmpty ? sorted.first : null;
     String distinct(Iterable<String> values) {
@@ -198,6 +210,8 @@ class CountSheetPdfService {
             lr: lr,
             driver: driver,
             invoiceCount: sorted.length,
+            putAwayBy: _safe((locations?.putAwayBy ?? const []).join(', ')),
+            putAwayAt: locations?.putAwayAt,
           ),
           pw.SizedBox(height: 8),
           _linesTable(
@@ -209,9 +223,10 @@ class CountSheetPdfService {
             invoiceCount: sorted.length,
             lineCount: lines.length,
             totalQty: totalQty,
+            putAwayQty: putAwayTotal,
           ),
           pw.SizedBox(height: 8),
-          _signatures(gateSecurity: createdBy),
+          _signatures(gateSecurity: createdBy, putAwayBy: _safe((locations?.putAwayBy ?? const []).join(', '))),
         ],
       ),
     );
@@ -324,6 +339,8 @@ class CountSheetPdfService {
     required String lr,
     required String driver,
     required int invoiceCount,
+    String putAwayBy = '',
+    DateTime? putAwayAt,
   }) {
     const dash = '-';
     final system = <(String, String)>[
@@ -383,7 +400,7 @@ class CountSheetPdfService {
         pw.SizedBox(width: 8),
         pw.Expanded(flex: 3, child: _kvBox('GATE', gate)),
         pw.SizedBox(width: 8),
-        pw.Expanded(flex: 7, child: _handwrittenBox()),
+        pw.Expanded(flex: 7, child: _handwrittenBox(putAwayBy: putAwayBy, putAwayAt: putAwayAt)),
       ],
     ),
     );
@@ -431,9 +448,9 @@ class CountSheetPdfService {
   }
 
   /// Received / Put Away / GRN, each with name, date and time to fill in,
-  /// and the put-away supervisor.
-  static pw.Widget _handwrittenBox() {
-    pw.Widget blank(String label, {int flex = 1}) => pw.Expanded(
+  /// and the put-away supervisor. Put Away is filled in once it is recorded.
+  static pw.Widget _handwrittenBox({String putAwayBy = '', DateTime? putAwayAt}) {
+    pw.Widget blank(String label, {int flex = 1, String value = ''}) => pw.Expanded(
           flex: flex,
           child: pw.Container(
             height: 20,
@@ -443,15 +460,23 @@ class CountSheetPdfService {
               color: _writeFill,
               border: pw.Border(bottom: pw.BorderSide(color: _rule, width: 0.8)),
             ),
-            child: pw.Text(label, style: const pw.TextStyle(fontSize: 6.5, color: _muted)),
+            child: value.isEmpty
+                ? pw.Text(label, style: const pw.TextStyle(fontSize: 6.5, color: _muted))
+                : pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                    pw.Text('$label  ', style: const pw.TextStyle(fontSize: 6.5, color: _muted)),
+                    pw.Expanded(
+                      child: pw.Text(value,
+                          maxLines: 1, style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                    ),
+                  ]),
           ),
         );
-    pw.Widget row(String who, String dateLabel) => pw.Padding(
+    pw.Widget row(String who, String dateLabel, {String name = '', DateTime? at}) => pw.Padding(
           padding: const pw.EdgeInsets.only(bottom: 3),
           child: pw.Row(children: [
-            blank(who, flex: 5),
-            blank(dateLabel, flex: 3),
-            blank('Time', flex: 2),
+            blank(who, flex: 5, value: name),
+            blank(dateLabel, flex: 3, value: at == null ? '' : _shortDate.format(at.toLocal())),
+            blank('Time', flex: 2, value: at == null ? '' : _shortTime.format(at.toLocal())),
           ]),
         );
     return pw.Container(
@@ -465,7 +490,7 @@ class CountSheetPdfService {
         children: [
           _boxTitle('RECEIVING, PUT AWAY & GRN  (to be filled by warehouse)'),
           row('Received By', 'Check Date'),
-          row('Put Away By', 'Put Away Date'),
+          row('Put Away By', 'Put Away Date', name: putAwayBy, at: putAwayAt),
           row('GRN By', 'GRN Date'),
           pw.Row(children: [blank('Put Away Supervisor Name', flex: 10)]),
         ],
@@ -563,10 +588,17 @@ class CountSheetPdfService {
       final qtyText = line.qty == null
           ? ''
           : '${_qty.format(line.qty)}${(line.uom ?? '').isEmpty ? '' : ' ${line.uom}'}';
+      final locs = line.locations;
+      final placed = locs?.places ?? const <CountSheetPlace>[];
       rows.add(pw.TableRow(decoration: zebra, children: [
         cell('${i + 1}', align: pw.Alignment.center, size: 7.5),
         cell(_safe(line.entry.gateEntryNo), bold: true, size: 7.8),
-        cell(''),
+        cell(placed.isEmpty
+            ? ''
+            : placed.length == 1
+                ? _safe(placed.first.location)
+                : '${placed.length} locations',
+            align: pw.Alignment.center, bold: true, size: 7.8),
         cell(''),
         // A vehicle carrying several vendors' goods: whose invoice it is.
         cell(_safe(line.entry.challanNo),
@@ -578,9 +610,11 @@ class CountSheetPdfService {
         cell(''),
         cell(''),
         cell(qtyText, align: pw.Alignment.centerRight, bold: true),
-        cell(''),
+        // What was put away, once recorded.
+        cell(placed.isEmpty ? '' : _qty.format(locs!.putAway), align: pw.Alignment.center, bold: true),
         cell(''),
       ]));
+      rows.addAll(_locationRows(line, zebra, cell));
     }
 
     return pw.Table(
@@ -597,10 +631,60 @@ class CountSheetPdfService {
     );
   }
 
+  /// Under an item: where it went (location + qty, by whom), or while nothing
+  /// is put away the suggested bins with the stock in them and a qty to write;
+  /// always room to write one more.
+  static int _locationRowCount(_Line line) {
+    final locs = line.locations;
+    if (line.itemCode == null) return 0;
+    if (locs != null && locs.places.isNotEmpty) return locs.places.length + (locs.fullyPutAway ? 0 : 1);
+    final n = locs?.suggestions.length ?? 0;
+    return n + 1 + (n == 0 ? 1 : 0);
+  }
+
+  static List<pw.TableRow> _locationRows(
+    _Line line,
+    pw.BoxDecoration? zebra,
+    pw.Widget Function(String text, {pw.Alignment align, bool bold, String? sub, double size}) cell,
+  ) {
+    final locs = line.locations;
+    final out = <pw.TableRow>[];
+    if (line.itemCode == null) return out;
+    pw.TableRow row(String tag, String location, String qty, {String? note, bool filled = false}) => pw.TableRow(
+          decoration: zebra,
+          children: [
+            cell(''),
+            cell(tag, align: pw.Alignment.centerRight, size: 6.5),
+            cell(''),
+            cell(''),
+            cell(''),
+            cell(location.isEmpty ? 'Location' : location,
+                bold: filled || location.isNotEmpty, size: location.isEmpty ? 6.5 : 8),
+            cell(qty.isEmpty ? 'Qty' : qty, align: pw.Alignment.center, bold: filled, size: qty.isEmpty ? 6.5 : 8, sub: note),
+            for (var c = 7; c < _columns.length; c++) cell(''),
+          ],
+        );
+    if (locs != null && locs.places.isNotEmpty) {
+      for (final p in locs.places) {
+        out.add(row('put away', _safe(p.location), _qty.format(p.qty), note: _safe(p.by), filled: true));
+      }
+      if (!locs.fullyPutAway) out.add(row('', '', ''));
+      return out;
+    }
+    final suggestions = locs?.suggestions ?? const <CountSheetSuggestion>[];
+    for (final s in suggestions) {
+      out.add(row('suggested', _safe(s.location), '', note: 'stock ${_qty.format(s.stock)}'));
+    }
+    out.add(row('', '', ''));
+    if (suggestions.isEmpty) out.add(row('', '', ''));
+    return out;
+  }
+
   static pw.Widget _totalsRow({
     required int invoiceCount,
     required int lineCount,
     required num totalQty,
+    num? putAwayQty,
   }) {
     pw.Widget box(String label, String value, {bool write = false, int flex = 1}) => pw.Expanded(
           flex: flex,
@@ -627,11 +711,11 @@ class CountSheetPdfService {
       box('Total Boxes:', '', write: true, flex: 2),
       box('Total Pallets:', '', write: true),
       box('Total Inv Qty:', _qty.format(totalQty), flex: 2),
-      box('Total Physical Qty:', '', write: true, flex: 2),
+      box('Total Physical Qty:', putAwayQty == null ? '' : _qty.format(putAwayQty), write: putAwayQty == null, flex: 2),
     ]);
   }
 
-  static pw.Widget _signatures({required String gateSecurity}) {
+  static pw.Widget _signatures({required String gateSecurity, String putAwayBy = ''}) {
     pw.Widget sign(String role, {String name = ''}) => pw.Expanded(
           child: pw.Container(
             height: 40,
@@ -659,7 +743,7 @@ class CountSheetPdfService {
     return pw.Row(children: [
       sign('Gate Security', name: gateSecurity),
       sign('Received By'),
-      sign('Put Away By'),
+      sign('Put Away By', name: putAwayBy),
       sign('GRN By'),
       sign('Put Away Supervisor'),
     ]);
@@ -691,11 +775,12 @@ class CountSheetPdfService {
 }
 
 class _Line {
-  _Line({required this.entry, this.itemCode, this.poNumber, this.qty, this.uom});
+  _Line({required this.entry, this.itemCode, this.poNumber, this.qty, this.uom, this.locations});
 
   final GateEntry entry;
   final String? itemCode;
   final String? poNumber;
   final num? qty;
   final String? uom;
+  final CountSheetLineLocations? locations;
 }

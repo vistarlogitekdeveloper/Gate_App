@@ -2054,6 +2054,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         child: DataTable(
           columns: const [
             DataColumn(label: Text('Gate Entry No')),
+            DataColumn(label: Text('Gate Entry Date')),
             DataColumn(label: Text('GRN No')),
             DataColumn(label: Text('PO No')),
             DataColumn(label: Text('Challan No')),
@@ -2103,6 +2104,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
               .map(
                 (e) => DataRow(cells: [
                   DataCell(Text(e.gateEntryNo ?? '')),
+                  DataCell(Text(gateEntryDateLabel(e.gateEntryAt))),
                   DataCell(Text(e.grnNo ?? '')),
                   DataCell(Text(e.poNumber ?? '')),
                   DataCell(Text(e.challanNo ?? '')),

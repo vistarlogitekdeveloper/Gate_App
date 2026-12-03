@@ -102,4 +102,21 @@ void main() {
     expect(s.amberPercent, 20);
     expect(s.canManage, isTrue);
   });
+
+  test('who records a checkpoint: chosen roles and people, else anyone', () {
+    VttCheckpoint cp(Map<String, dynamic> extra) =>
+        VttCheckpoint.fromJson({'id': 'c', 'name': 'Dock In', 'kind': 'dock_in', ...extra});
+    expect(cp({}).recordRoles, isEmpty);
+    expect(cp({}).whoRecords, 'anyone may record');
+    expect(cp({'recordRoles': ['supervisor']}).whoRecords, 'recorded by Supervisor');
+    expect(
+      cp({
+        'recordRoles': ['gate_security', 'supervisor'],
+        'users': [
+          {'id': 'u1', 'name': 'Asha', 'role': 'warehouse_executive'},
+        ],
+      }).whoRecords,
+      'recorded by Gate security + Supervisor + 1 person',
+    );
+  });
 }

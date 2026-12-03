@@ -10,7 +10,11 @@ import '../../../core/ui/widgets/skeleton_loader.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../data/vtt_repository.dart';
 import '../domain/vtt_models.dart';
+import '../../../core/auth/session_controller.dart';
+import '../../../core/auth/session_state.dart';
+import '../../../core/auth/user_role.dart';
 import 'trip_detail_page.dart';
+import 'vtt_dashboard_view.dart';
 import 'vtt_setup_page.dart';
 import 'vtt_widgets.dart';
 
@@ -25,7 +29,12 @@ class VehicleTrackingPage extends ConsumerStatefulWidget {
 
 class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with SingleTickerProviderStateMixin {
   static const _pageSize = 25;
-  static const _statuses = <String?, String>{null: 'All', 'open': 'Running', 'completed': 'Completed', 'cancelled': 'Cancelled'};
+  static const _statuses = <String?, String>{
+    null: 'All',
+    'open': 'Running',
+    'completed': 'Completed',
+    'cancelled': 'Cancelled'
+  };
 
   late final TabController _tabs;
   final _searchCtrl = TextEditingController();
@@ -46,17 +55,24 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
   String? _busyKey;
 
   bool get _onTrips => _tabs.index == 1;
+  bool get _onDashboard => _tabs.index == 2;
+
+  /// Admins and warehouse managers also get the Dashboard tab.
+  late final bool _showDashboard;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this)
+    final session = ref.read(sessionControllerProvider);
+    _showDashboard = session is Authenticated && session.role.isAdminOrWarehouseManager;
+    _tabs = TabController(length: _showDashboard ? 3 : 2, vsync: this)
       ..addListener(() {
-        if (!_tabs.indexIsChanging) _load();
+        if (!_tabs.indexIsChanging && !_onDashboard) _load();
+        if (!_tabs.indexIsChanging) setState(() {});
       });
     _load();
     _autoRefresh = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted && !_onTrips && _busyKey == null) _load(quiet: true);
+      if (mounted && !_onTrips && !_onDashboard && _busyKey == null) _load(quiet: true);
     });
   }
 
@@ -175,7 +191,8 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
     if (go != true || !mounted) return;
     setState(() => _busyKey = '${v.vehicleId}/${c.id}');
     try {
-      final trip = await ref.read(vttRepositoryProvider).record(vehicleId: v.vehicleId, checkpointId: c.id, remark: remark);
+      final trip =
+          await ref.read(vttRepositoryProvider).record(vehicleId: v.vehicleId, checkpointId: c.id, remark: remark);
       if (!mounted) return;
       final at = trip.entries.isEmpty ? null : trip.entries.last.at;
       vttSnack(context,
@@ -225,7 +242,7 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
                     icon: const Icon(Icons.tune_rounded, size: 18),
                     label: const Text('Setup'),
                   ),
-          if (settings?.enabled ?? false)
+          if ((settings?.enabled ?? false) && !_onDashboard)
             IconButton(
               tooltip: 'Refresh',
               onPressed: _loading ? null : _load,
@@ -234,21 +251,27 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
           const SizedBox(width: 8),
         ],
         bottom: (settings?.enabled ?? false)
-            ? TabBar(controller: _tabs, tabs: const [Tab(text: 'Live'), Tab(text: 'Trips')])
+            ? TabBar(controller: _tabs, tabs: [
+                const Tab(text: 'Live'),
+                const Tab(text: 'Trips'),
+                if (_showDashboard) const Tab(text: 'Dashboard'),
+              ])
             : null,
       ),
       body: settingsAsync.isLoading && settings == null
           ? const Center(child: CircularProgressIndicator())
           : settings == null || !settings.enabled
               ? _switchedOff(settings)
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: EdgeInsets.fromLTRB(mob ? 16 : 24, 16, mob ? 16 : 24, mob ? 96 : 24),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: _onTrips ? _tripsTab() : _liveTab(),
-                  ),
-                ),
+              : _onDashboard
+                  ? const VttDashboardView()
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(
+                        padding: EdgeInsets.fromLTRB(mob ? 16 : 24, 16, mob ? 16 : 24, mob ? 96 : 24),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: _onTrips ? _tripsTab() : _liveTab(),
+                      ),
+                    ),
     );
   }
 
@@ -306,9 +329,8 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
   List<Widget> _liveTab() {
     final board = _board;
     final key = _search.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
-    final rows = (board?.vehicles ?? const <VttBoardRow>[])
-        .where((v) => key.isEmpty || v.vehicleNo.contains(key))
-        .toList();
+    final rows =
+        (board?.vehicles ?? const <VttBoardRow>[]).where((v) => key.isEmpty || v.vehicleNo.contains(key)).toList();
     final onTrip = rows.where((v) => v.trip != null).length;
     return [
       SectionHeader(
@@ -491,13 +513,16 @@ class _BoardCard extends StatelessWidget {
                       TextSpan(text: 'Next: ', style: muted),
                       TextSpan(text: v.nextCheckpoint, style: const TextStyle(fontWeight: FontWeight.w600)),
                     ])),
-                    VttStepTime(minutes: v.elapsedMinutes, target: v.targetMinutes, status: v.status, prefix: 'waiting '),
+                    VttStepTime(
+                        minutes: v.elapsedMinutes, target: v.targetMinutes, status: v.status, prefix: 'waiting '),
                   ],
                 ),
               ],
             ] else
               Text(
-                v.lastTripEndedAt == null ? 'Not on a trip.' : 'Not on a trip · last trip ended ${vttWhen(v.lastTripEndedAt)}',
+                v.lastTripEndedAt == null
+                    ? 'Not on a trip.'
+                    : 'Not on a trip · last trip ended ${vttWhen(v.lastTripEndedAt)}',
                 style: muted,
               ),
             if (v.canRecord.isNotEmpty) ...[
