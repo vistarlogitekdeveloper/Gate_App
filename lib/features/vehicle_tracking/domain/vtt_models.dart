@@ -62,11 +62,15 @@ class VttSettings {
     required this.activeCheckpoints,
     required this.canManage,
     required this.canRecord,
+    this.defaultHoursPerDay = 20,
   });
 
   final bool enabled;
   final int reviseWindowHours;
   final int amberPercent;
+
+  /// Hours a vehicle is available per day when its own is blank (dashboard).
+  final double defaultHoursPerDay;
   final int activeCheckpoints;
   final bool canManage;
   final bool canRecord;
@@ -78,6 +82,7 @@ class VttSettings {
         activeCheckpoints: _i(j['activeCheckpoints']) ?? 0,
         canManage: _b(j['canManage']),
         canRecord: _b(j['canRecord']),
+        defaultHoursPerDay: j['defaultHoursPerDay'] is num ? (j['defaultHoursPerDay'] as num).toDouble() : 20,
       );
 }
 
@@ -205,17 +210,22 @@ class VttTemplate {
 }
 
 class VttCategory {
-  const VttCategory({required this.id, required this.name, this.description, required this.isActive});
+  const VttCategory({required this.id, required this.name, this.description, required this.isActive, this.targetTripMinutes});
   final String id;
   final String name;
   final String? description;
   final bool isActive;
+
+  /// Target time for a whole trip (dashboard utilization); null = the sum of
+  /// the checkpoint targets.
+  final int? targetTripMinutes;
 
   factory VttCategory.fromJson(Map<String, dynamic> j) => VttCategory(
         id: _s(j['id']),
         name: _s(j['name']),
         description: _sn(j['description']),
         isActive: j['isActive'] != false,
+        targetTripMinutes: _i(j['targetTripMinutes']),
       );
 }
 
