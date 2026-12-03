@@ -517,6 +517,11 @@ class _CountSheetDetailPageState extends ConsumerState<CountSheetDetailPage> {
                   ),
           // The Receipt and Put Away Sheet for this vehicle.
           if (_entries.isNotEmpty) ...[
+            IconButton(
+              tooltip: 'Download count sheet (Excel) with put-away locations',
+              icon: const Icon(Icons.table_view_outlined),
+              onPressed: () => downloadCountSheetExcel(context, ref, widget.countSheetNo, entries: _entries),
+            ),
             isMobile(context)
                 ? IconButton(
                     tooltip: 'View count sheet',

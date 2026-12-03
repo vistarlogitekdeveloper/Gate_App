@@ -7,9 +7,13 @@ import 'package:printing/printing.dart';
 
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
+import '../../../core/network/dio_provider.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
+import '../../reports/domain/services/export_file_helper.dart';
 import '../data/gate_entry_repository_impl.dart';
+import '../domain/models/count_sheet_locations.dart';
 import '../domain/models/gate_entry.dart';
+import '../domain/services/count_sheet_excel_service.dart';
 import '../domain/services/count_sheet_pdf_service.dart';
 
 // Viewing and printing a count sheet (the Receipt and Put Away Sheet), from
@@ -17,13 +21,23 @@ import '../domain/services/count_sheet_pdf_service.dart';
 
 String _fileName(String countSheetNo) => 'Count-Sheet-$countSheetNo.pdf';
 
-/// The sheet's PDF. Uses [entries] when the caller already has them,
-/// otherwise loads every gate entry on the count sheet.
-Future<Uint8List> _buildPdf(
-  WidgetRef ref,
-  String countSheetNo, {
-  List<GateEntry>? entries,
-}) async {
+/// Where each item went (put away) or the suggested LX02 bins. Null when the
+/// server cannot say (an older server, no rights): the sheet prints without.
+Future<CountSheetLocations?> _locations(WidgetRef ref, String countSheetNo) async {
+  try {
+    final res = await ref
+        .read(apiClientProvider)
+        .getRaw('/putaway/count-sheets/${Uri.encodeComponent(countSheetNo)}/locations');
+    final data = res['data'];
+    return data is Map<String, dynamic> ? CountSheetLocations.fromJson(data) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The sheet's gate entries: [entries] when the caller already has them,
+/// otherwise every gate entry on the count sheet.
+Future<List<GateEntry>> _entries(WidgetRef ref, String countSheetNo, List<GateEntry>? entries) async {
   var lines = entries;
   if (lines == null) {
     final response = await ref
@@ -39,15 +53,68 @@ Future<Uint8List> _buildPdf(
   if (lines.isEmpty) {
     throw Exception('Count sheet $countSheetNo has no gate entries.');
   }
+  return lines;
+}
+
+/// The sheet's PDF, with each item's put-away locations (or suggestions).
+Future<Uint8List> _buildPdf(
+  WidgetRef ref,
+  String countSheetNo, {
+  List<GateEntry>? entries,
+}) async {
+  final results = await Future.wait([
+    _entries(ref, countSheetNo, entries),
+    _locations(ref, countSheetNo),
+  ]);
   final session = ref.read(sessionControllerProvider);
   final auth = session is Authenticated ? session : null;
   return CountSheetPdfService.build(
     countSheetNo: countSheetNo,
-    entries: lines,
+    entries: results[0] as List<GateEntry>,
     orgCode: auth?.organization.code ?? '',
     orgName: auth?.organization.name ?? '',
     printedBy: auth?.fullName ?? '',
+    locations: results[1] as CountSheetLocations?,
   );
+}
+
+/// The count sheet as an Excel file (the warehouse's layout), with each
+/// item's put-away locations or the suggested bins.
+Future<void> downloadCountSheetExcel(
+  BuildContext context,
+  WidgetRef ref,
+  String countSheetNo, {
+  List<GateEntry>? entries,
+}) async {
+  try {
+    final bytes = await runWithProgressDialog(
+      context,
+      () async {
+        final results = await Future.wait([
+          _entries(ref, countSheetNo, entries),
+          _locations(ref, countSheetNo),
+        ]);
+        final session = ref.read(sessionControllerProvider);
+        final auth = session is Authenticated ? session : null;
+        return CountSheetExcelService.build(
+          countSheetNo: countSheetNo,
+          entries: results[0] as List<GateEntry>,
+          orgCode: auth?.organization.code ?? '',
+          orgName: auth?.organization.name ?? '',
+          printedBy: auth?.fullName ?? '',
+          locations: results[1] as CountSheetLocations?,
+        );
+      },
+      label: 'Preparing count sheet...',
+    );
+    await getExportFileHelper().saveAndShare(
+      fileName: 'Count-Sheet-$countSheetNo.xlsx',
+      bytes: bytes,
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+  } catch (e) {
+    if (context.mounted) _showError(context, e);
+  }
 }
 
 void _showError(BuildContext context, Object e) {
