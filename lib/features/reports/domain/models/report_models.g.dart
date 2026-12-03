@@ -116,6 +116,7 @@ _$GrnReconReportItemImpl _$$GrnReconReportItemImplFromJson(
       sourceVendorName: json['source_vendor_name'] as String?,
       buyerName: json['buyer_name'] as String?,
       makerChecker: json['maker_checker'] as String?,
+      gateEntryAt: json['gate_entry_at'] as String?,
     );
 
 _$PendingGrnReportItemImpl _$$PendingGrnReportItemImplFromJson(

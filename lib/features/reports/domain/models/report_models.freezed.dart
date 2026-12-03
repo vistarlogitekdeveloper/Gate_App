@@ -247,7 +247,8 @@ mixin _$GateEntryReportItem {
   String get transporter => throw _privateConstructorUsedError;
   String get vehicleNo => throw _privateConstructorUsedError;
   String get poNumber => throw _privateConstructorUsedError;
-  String get status => throw _privateConstructorUsedError;
+  String get status =>
+      throw _privateConstructorUsedError; // The count sheet the entry was saved on; null before count sheets.
   String? get countSheetNo => throw _privateConstructorUsedError;
 
   /// Serializes this GateEntryReportItem to a JSON map.
@@ -551,6 +552,7 @@ class _$GateEntryReportItemImpl implements _GateEntryReportItem {
   final String poNumber;
   @override
   final String status;
+// The count sheet the entry was saved on; null before count sheets.
   @override
   final String? countSheetNo;
 
@@ -676,7 +678,8 @@ abstract class _GateEntryReportItem implements GateEntryReportItem {
   @override
   String get poNumber;
   @override
-  String get status;
+  String
+      get status; // The count sheet the entry was saved on; null before count sheets.
   @override
   String? get countSheetNo;
 
@@ -779,7 +782,10 @@ mixin _$GrnReconReportItem {
   @JsonKey(name: 'buyer_name')
   String? get buyerName => throw _privateConstructorUsedError;
   @JsonKey(name: 'maker_checker')
-  String? get makerChecker => throw _privateConstructorUsedError;
+  String? get makerChecker =>
+      throw _privateConstructorUsedError; // The gate entry's date and time (server migration 295).
+  @JsonKey(name: 'gate_entry_at')
+  String? get gateEntryAt => throw _privateConstructorUsedError;
 
   /// Create a copy of GrnReconReportItem
   /// with the given fields replaced by the non-null parameter values.
@@ -839,7 +845,8 @@ abstract class $GrnReconReportItemCopyWith<$Res> {
       @JsonKey(name: 'vendor') String? vendor,
       @JsonKey(name: 'source_vendor_name') String? sourceVendorName,
       @JsonKey(name: 'buyer_name') String? buyerName,
-      @JsonKey(name: 'maker_checker') String? makerChecker});
+      @JsonKey(name: 'maker_checker') String? makerChecker,
+      @JsonKey(name: 'gate_entry_at') String? gateEntryAt});
 }
 
 /// @nodoc
@@ -902,6 +909,7 @@ class _$GrnReconReportItemCopyWithImpl<$Res, $Val extends GrnReconReportItem>
     Object? sourceVendorName = freezed,
     Object? buyerName = freezed,
     Object? makerChecker = freezed,
+    Object? gateEntryAt = freezed,
   }) {
     return _then(_value.copyWith(
       gateEntryNo: freezed == gateEntryNo
@@ -1084,6 +1092,10 @@ class _$GrnReconReportItemCopyWithImpl<$Res, $Val extends GrnReconReportItem>
           ? _value.makerChecker
           : makerChecker // ignore: cast_nullable_to_non_nullable
               as String?,
+      gateEntryAt: freezed == gateEntryAt
+          ? _value.gateEntryAt
+          : gateEntryAt // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -1141,7 +1153,8 @@ abstract class _$$GrnReconReportItemImplCopyWith<$Res>
       @JsonKey(name: 'vendor') String? vendor,
       @JsonKey(name: 'source_vendor_name') String? sourceVendorName,
       @JsonKey(name: 'buyer_name') String? buyerName,
-      @JsonKey(name: 'maker_checker') String? makerChecker});
+      @JsonKey(name: 'maker_checker') String? makerChecker,
+      @JsonKey(name: 'gate_entry_at') String? gateEntryAt});
 }
 
 /// @nodoc
@@ -1202,6 +1215,7 @@ class __$$GrnReconReportItemImplCopyWithImpl<$Res>
     Object? sourceVendorName = freezed,
     Object? buyerName = freezed,
     Object? makerChecker = freezed,
+    Object? gateEntryAt = freezed,
   }) {
     return _then(_$GrnReconReportItemImpl(
       gateEntryNo: freezed == gateEntryNo
@@ -1384,6 +1398,10 @@ class __$$GrnReconReportItemImplCopyWithImpl<$Res>
           ? _value.makerChecker
           : makerChecker // ignore: cast_nullable_to_non_nullable
               as String?,
+      gateEntryAt: freezed == gateEntryAt
+          ? _value.gateEntryAt
+          : gateEntryAt // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -1437,7 +1455,8 @@ class _$GrnReconReportItemImpl implements _GrnReconReportItem {
       @JsonKey(name: 'vendor') this.vendor,
       @JsonKey(name: 'source_vendor_name') this.sourceVendorName,
       @JsonKey(name: 'buyer_name') this.buyerName,
-      @JsonKey(name: 'maker_checker') this.makerChecker});
+      @JsonKey(name: 'maker_checker') this.makerChecker,
+      @JsonKey(name: 'gate_entry_at') this.gateEntryAt});
 
   @override
   @JsonKey(name: 'gate_entry_no')
@@ -1574,10 +1593,14 @@ class _$GrnReconReportItemImpl implements _GrnReconReportItem {
   @override
   @JsonKey(name: 'maker_checker')
   final String? makerChecker;
+// The gate entry's date and time (server migration 295).
+  @override
+  @JsonKey(name: 'gate_entry_at')
+  final String? gateEntryAt;
 
   @override
   String toString() {
-    return 'GrnReconReportItem(gateEntryNo: $gateEntryNo, grnNo: $grnNo, poNumber: $poNumber, challanNo: $challanNo, matchedStatus: $matchedStatus, quantityDiff: $quantityDiff, vendorName: $vendorName, reconciledAt: $reconciledAt, srNo: $srNo, remarks: $remarks, duplicateReference: $duplicateReference, dublicate: $dublicate, referenceNo: $referenceNo, reference: $reference, documentDate: $documentDate, quantity: $quantity, material: $material, materialDocument: $materialDocument, postingDate: $postingDate, plant: $plant, materialDescription: $materialDescription, movementType: $movementType, movementTypeText: $movementTypeText, supplier: $supplier, purchaseOrder: $purchaseOrder, documentHeaderText: $documentHeaderText, userName: $userName, entryDate: $entryDate, timeOfEntry: $timeOfEntry, amountInLocalCurrency: $amountInLocalCurrency, qtyInOpun: $qtyInOpun, qtyInOrderUnit: $qtyInOrderUnit, localTime: $localTime, localDate: $localDate, shift: $shift, storeRemarks: $storeRemarks, status: $status, aging: $aging, mdr: $mdr, scanningInvoiceStatus: $scanningInvoiceStatus, scanningDate: $scanningDate, vendor: $vendor, sourceVendorName: $sourceVendorName, buyerName: $buyerName, makerChecker: $makerChecker)';
+    return 'GrnReconReportItem(gateEntryNo: $gateEntryNo, grnNo: $grnNo, poNumber: $poNumber, challanNo: $challanNo, matchedStatus: $matchedStatus, quantityDiff: $quantityDiff, vendorName: $vendorName, reconciledAt: $reconciledAt, srNo: $srNo, remarks: $remarks, duplicateReference: $duplicateReference, dublicate: $dublicate, referenceNo: $referenceNo, reference: $reference, documentDate: $documentDate, quantity: $quantity, material: $material, materialDocument: $materialDocument, postingDate: $postingDate, plant: $plant, materialDescription: $materialDescription, movementType: $movementType, movementTypeText: $movementTypeText, supplier: $supplier, purchaseOrder: $purchaseOrder, documentHeaderText: $documentHeaderText, userName: $userName, entryDate: $entryDate, timeOfEntry: $timeOfEntry, amountInLocalCurrency: $amountInLocalCurrency, qtyInOpun: $qtyInOpun, qtyInOrderUnit: $qtyInOrderUnit, localTime: $localTime, localDate: $localDate, shift: $shift, storeRemarks: $storeRemarks, status: $status, aging: $aging, mdr: $mdr, scanningInvoiceStatus: $scanningInvoiceStatus, scanningDate: $scanningDate, vendor: $vendor, sourceVendorName: $sourceVendorName, buyerName: $buyerName, makerChecker: $makerChecker, gateEntryAt: $gateEntryAt)';
   }
 
   @override
@@ -1665,7 +1688,9 @@ class _$GrnReconReportItemImpl implements _GrnReconReportItem {
             (identical(other.buyerName, buyerName) ||
                 other.buyerName == buyerName) &&
             (identical(other.makerChecker, makerChecker) ||
-                other.makerChecker == makerChecker));
+                other.makerChecker == makerChecker) &&
+            (identical(other.gateEntryAt, gateEntryAt) ||
+                other.gateEntryAt == gateEntryAt));
   }
 
   @override
@@ -1715,7 +1740,8 @@ class _$GrnReconReportItemImpl implements _GrnReconReportItem {
         vendor,
         sourceVendorName,
         buyerName,
-        makerChecker
+        makerChecker,
+        gateEntryAt
       ]);
 
   /// Create a copy of GrnReconReportItem
@@ -1776,8 +1802,9 @@ abstract class _GrnReconReportItem implements GrnReconReportItem {
       @JsonKey(name: 'vendor') final String? vendor,
       @JsonKey(name: 'source_vendor_name') final String? sourceVendorName,
       @JsonKey(name: 'buyer_name') final String? buyerName,
-      @JsonKey(name: 'maker_checker')
-      final String? makerChecker}) = _$GrnReconReportItemImpl;
+      @JsonKey(name: 'maker_checker') final String? makerChecker,
+      @JsonKey(name: 'gate_entry_at')
+      final String? gateEntryAt}) = _$GrnReconReportItemImpl;
 
   @override
   @JsonKey(name: 'gate_entry_no')
@@ -1913,7 +1940,11 @@ abstract class _GrnReconReportItem implements GrnReconReportItem {
   String? get buyerName;
   @override
   @JsonKey(name: 'maker_checker')
-  String? get makerChecker;
+  String?
+      get makerChecker; // The gate entry's date and time (server migration 295).
+  @override
+  @JsonKey(name: 'gate_entry_at')
+  String? get gateEntryAt;
 
   /// Create a copy of GrnReconReportItem
   /// with the given fields replaced by the non-null parameter values.
