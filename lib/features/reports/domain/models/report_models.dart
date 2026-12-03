@@ -134,6 +134,8 @@ class GrnReconReportItem with _$GrnReconReportItem {
       'status': readText(['status', 'statusLabel']),
       'mdr': readText(['mdr', 'reasonCode']),
       'user_name': readText(['user_name', 'userName', 'reconciledBy']),
+      // The list sends the gate entry's time as gateTimestamp.
+      'gate_entry_at': readText(['gate_entry_at', 'gateEntryAt', 'gateTimestamp', 'gate_timestamp']),
     });
   }
 }

@@ -375,11 +375,16 @@ class ReportsRepository {
   }) async {
     final response = await _apiClient.getRaw(
       '/reconciliations',
-      queryParameters: _buildQuery(
-        filter,
-        includeLimit: !fullDataSet,
-        limit: fullDataSet ? null : _previewLimit,
-      ),
+      queryParameters: {
+        ..._buildQuery(
+          filter,
+          includeLimit: !fullDataSet,
+          limit: fullDataSet ? null : _previewLimit,
+        ),
+        // The download: every gate entry in the range, not just the newest
+        // 5,000 (a month at KB is more than that).
+        if (fullDataSet) 'all': '1',
+      },
     );
 
     final success = response['success'] as bool? ?? false;

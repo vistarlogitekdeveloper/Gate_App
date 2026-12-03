@@ -16,4 +16,15 @@ void main() {
     expect(gateEntryDateLabel(null), '', reason: 'a GRN with no gate entry');
     expect(gateEntryDateLabel(''), '');
   });
+
+  test('the reconciliation list sends the gate entry time as gateTimestamp', () {
+    final item = GrnReconReportItem.fromJson({
+      'gateEntryNo': 'GE-20261130-0316-86',
+      'gateTimestamp': '2026-11-30T05:40:00.000Z',
+      'matchedGrnNumber': '5029620029',
+    });
+    expect(item.gateEntryNo, 'GE-20261130-0316-86');
+    expect(item.gateEntryAt, '2026-11-30T05:40:00.000Z');
+    expect(gateEntryDateLabel(item.gateEntryAt), isNotEmpty);
+  });
 }
