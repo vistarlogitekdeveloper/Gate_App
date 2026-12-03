@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
+import '../../../core/auth/user_role.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
 import '../../reports/domain/services/export_file_helper.dart';
@@ -75,6 +76,7 @@ Future<Uint8List> _buildPdf(
     orgName: auth?.organization.name ?? '',
     printedBy: auth?.fullName ?? '',
     locations: results[1] as CountSheetLocations?,
+    withSuggestions: auth?.role == UserRole.putAway,
   );
 }
 
@@ -103,6 +105,7 @@ Future<void> downloadCountSheetExcel(
           orgName: auth?.organization.name ?? '',
           printedBy: auth?.fullName ?? '',
           locations: results[1] as CountSheetLocations?,
+          withSuggestions: auth?.role == UserRole.putAway,
         );
       },
       label: 'Preparing count sheet...',
