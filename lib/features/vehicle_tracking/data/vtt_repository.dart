@@ -4,6 +4,7 @@ import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/dio_provider.dart';
+import '../domain/vtt_dashboard.dart';
 import '../domain/vtt_models.dart';
 
 final vttRepositoryProvider = Provider<VttRepository>(
@@ -54,12 +55,34 @@ class VttRepository {
   Future<VttSettings> settings() =>
       _call(() async => VttSettings.fromJson(_map(await _api.getRaw('$_base/settings'))));
 
-  Future<void> saveSettings({bool? enabled, int? reviseWindowHours, int? amberPercent}) => _call(() async {
+  Future<void> saveSettings({bool? enabled, int? reviseWindowHours, int? amberPercent, double? defaultHoursPerDay}) =>
+      _call(() async {
         await _api.putRaw('$_base/settings', data: {
           if (enabled != null) 'enabled': enabled,
           if (reviseWindowHours != null) 'reviseWindowHours': reviseWindowHours,
           if (amberPercent != null) 'amberPercent': amberPercent,
+          if (defaultHoursPerDay != null) 'defaultHoursPerDay': defaultHoursPerDay,
         });
+      });
+
+  /// Admins and warehouse managers: the dashboard for from..to (inclusive dates).
+  Future<VttDashboard> dashboard({
+    required DateTime from,
+    required DateTime to,
+    VttGroupBy? groupBy,
+    String? vehicleId,
+    String? categoryId,
+  }) =>
+      _call(() async {
+        String day(DateTime d) =>
+            '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        return VttDashboard.fromJson(_map(await _api.getRaw('$_base/dashboard', queryParameters: {
+          'from': day(from),
+          'to': day(to),
+          if (groupBy != null) 'groupBy': groupBy.name,
+          if (vehicleId != null) 'vehicleId': vehicleId,
+          if (categoryId != null) 'categoryId': categoryId,
+        })));
       });
 
   // ── checkpoints ──
@@ -169,12 +192,14 @@ class VttRepository {
   Future<List<VttCategory>> categories() =>
       _call(() async => _rows(await _api.getRaw('$_base/categories')).map(VttCategory.fromJson).toList());
 
-  Future<void> saveCategory({String? id, required String name, String? description, bool? isActive}) =>
+  /// targetTripMinutes: null = clear (use the sum of checkpoint targets).
+  Future<void> saveCategory({String? id, required String name, String? description, bool? isActive, int? targetTripMinutes}) =>
       _call(() async {
         final body = {
           'name': name,
           'description': description ?? '',
           if (isActive != null) 'isActive': isActive,
+          'targetTripMinutes': targetTripMinutes,
         };
         if (id == null) {
           await _api.postRaw('$_base/categories', data: body);
