@@ -76,23 +76,30 @@ void main() {
     expect(_locations.putAwayBy, ['Pawan Putaway']);
   });
 
-  test('PDF builds with location rows (and without, as before)', () async {
+  test('PDF: the Put Away user\'s sheet, everyone else\'s, and none', () async {
     final withLocs = await CountSheetPdfService.build(
+      countSheetNo: '13870', entries: _entries, orgCode: 'KB', orgName: 'Default Organization',
+      printedBy: 'Pawan Putaway', locations: _locations, withSuggestions: true,
+    );
+    expect(String.fromCharCodes(withLocs.take(5)), '%PDF-');
+    await _maybeWrite('count-sheet-putaway.pdf', withLocs);
+    final others = await CountSheetPdfService.build(
       countSheetNo: '13870', entries: _entries, orgCode: 'KB', orgName: 'Default Organization',
       printedBy: 'Asha Admin', locations: _locations,
     );
-    expect(String.fromCharCodes(withLocs.take(5)), '%PDF-');
-    await _maybeWrite('count-sheet-locations.pdf', withLocs);
+    expect(String.fromCharCodes(others.take(5)), '%PDF-');
+    await _maybeWrite('count-sheet-others.pdf', others);
     final without = await CountSheetPdfService.build(
       countSheetNo: '13870', entries: _entries, orgCode: 'KB', orgName: 'Default Organization', printedBy: 'Asha Admin',
     );
     expect(String.fromCharCodes(without.take(5)), '%PDF-');
   });
 
-  test('Excel: header, items, actual locations, suggestions, put away by', () async {
+  test('Excel, Put Away user: header, items, actual locations, suggestions, put away by', () async {
     final bytes = CountSheetExcelService.build(
       countSheetNo: '13870', entries: _entries, orgCode: 'KB', orgName: 'Default Organization',
       printedBy: 'Asha Admin', printedAt: DateTime(2026, 12, 1, 16, 28), locations: _locations,
+      withSuggestions: true,
     );
     await _maybeWrite('count-sheet-locations.xlsx', bytes);
     final x = Excel.decodeBytes(bytes);
@@ -116,5 +123,23 @@ void main() {
     expect([v('F17'), v('G17'), v('E17')], ['C-02-01', 'Qty', 'suggested · stock 300']);
     expect([v('F18'), v('E18')], ['C-02-04', 'suggested · stock 40']);
     expect([v('F19'), v('G19')], ['Location', 'Qty']);
+  });
+
+  test('Excel, everyone else: the usual sheet plus the actual put-away rows, no suggestions', () async {
+    final bytes = CountSheetExcelService.build(
+      countSheetNo: '13870', entries: _entries, orgCode: 'KB', orgName: 'Default Organization',
+      printedBy: 'Asha Admin', printedAt: DateTime(2026, 12, 1, 16, 28), locations: _locations,
+    );
+    final sh = Excel.decodeBytes(bytes)['Count Sheet 13870'];
+    String v(String ref) => sh.cell(CellIndex.indexByString(ref)).value?.toString() ?? '';
+    // Item 1 put away: its two locations.
+    expect([v('A13'), v('C13'), v('O13')], ['1', '2 locations', '1680']);
+    expect([v('F14'), v('G14')], ['A-01-02', '1000']);
+    expect([v('F15'), v('G15')], ['B-07-01', '680']);
+    // Item 2 not yet: straight after it the totals -- no suggested or blank rows.
+    expect([v('A16'), v('F16')], ['2', 'K090599']);
+    expect([v('A17'), v('F17')], ['', '']);
+    expect(v('A18'), 'Total Invoices:');
+    expect(v('J6'), 'Pawan Putaway', reason: 'Put Away By filled for everyone');
   });
 }

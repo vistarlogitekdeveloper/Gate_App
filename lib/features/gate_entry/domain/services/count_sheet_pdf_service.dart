@@ -99,8 +99,11 @@ class CountSheetPdfService {
     required String orgName,
     required String printedBy,
     DateTime? printedAt,
-    // Where each item went (put away) or, until then, suggested LX02 bins.
+    // Where each item went once put away (shown to everyone).
     CountSheetLocations? locations,
+    // The Put Away user's own print: also the suggested LX02 bins and blank
+    // Location / Qty rows to write on. Everyone else gets the usual sheet.
+    bool withSuggestions = false,
   }) async {
     final vistar = await _asset(_vistarLogo);
     // Knorr-Bremse's logo only on Knorr-Bremse's sheets; other organisations
@@ -131,7 +134,7 @@ class CountSheetPdfService {
       }
     }
     final totalQty = lines.fold<num>(0, (sum, l) => sum + (l.qty ?? 0));
-    final subRows = lines.fold<int>(0, (n, l) => n + _locationRowCount(l));
+    final subRows = lines.fold<int>(0, (n, l) => n + _locationRowCount(l, withSuggestions));
     final blankRows = _minRows - lines.length - subRows;
     final rowCount = lines.length + (blankRows > 0 ? blankRows : 0);
     final putAwayTotal = lines.fold<num?>(null, (sum, l) {
@@ -217,6 +220,7 @@ class CountSheetPdfService {
           _linesTable(
             lines: lines,
             rowCount: rowCount,
+            withSuggestions: withSuggestions,
             showVendor: vendorCount > 1,
           ),
           _totalsRow(
@@ -519,6 +523,7 @@ class CountSheetPdfService {
   static pw.Widget _linesTable({
     required List<_Line> lines,
     required int rowCount,
+    bool withSuggestions = false,
     bool showVendor = false,
   }) {
     final widths = <int, pw.TableColumnWidth>{
@@ -614,7 +619,7 @@ class CountSheetPdfService {
         cell(placed.isEmpty ? '' : _qty.format(locs!.putAway), align: pw.Alignment.center, bold: true),
         cell(''),
       ]));
-      rows.addAll(_locationRows(line, zebra, cell));
+      rows.addAll(_locationRows(line, zebra, cell, withSuggestions));
     }
 
     return pw.Table(
@@ -631,13 +636,17 @@ class CountSheetPdfService {
     );
   }
 
-  /// Under an item: where it went (location + qty, by whom), or while nothing
-  /// is put away the suggested bins with the stock in them and a qty to write;
-  /// always room to write one more.
-  static int _locationRowCount(_Line line) {
+  /// Under an item: where it went (location + qty, by whom) -- on every
+  /// sheet. On the Put Away user's sheet only, while nothing is put away, the
+  /// suggested bins with the stock in them and a qty to write, plus room for
+  /// one more location.
+  static int _locationRowCount(_Line line, bool withSuggestions) {
     final locs = line.locations;
     if (line.itemCode == null) return 0;
-    if (locs != null && locs.places.isNotEmpty) return locs.places.length + (locs.fullyPutAway ? 0 : 1);
+    if (locs != null && locs.places.isNotEmpty) {
+      return locs.places.length + (!locs.fullyPutAway && withSuggestions ? 1 : 0);
+    }
+    if (!withSuggestions) return 0;
     final n = locs?.suggestions.length ?? 0;
     return n + 1 + (n == 0 ? 1 : 0);
   }
@@ -646,6 +655,7 @@ class CountSheetPdfService {
     _Line line,
     pw.BoxDecoration? zebra,
     pw.Widget Function(String text, {pw.Alignment align, bool bold, String? sub, double size}) cell,
+    bool withSuggestions,
   ) {
     final locs = line.locations;
     final out = <pw.TableRow>[];
@@ -668,9 +678,11 @@ class CountSheetPdfService {
       for (final p in locs.places) {
         out.add(row('put away', _safe(p.location), _qty.format(p.qty), note: _safe(p.by), filled: true));
       }
-      if (!locs.fullyPutAway) out.add(row('', '', ''));
+      if (!locs.fullyPutAway && withSuggestions) out.add(row('', '', ''));
       return out;
     }
+    // Not put away yet: nothing extra on the usual sheet.
+    if (!withSuggestions) return out;
     final suggestions = locs?.suggestions ?? const <CountSheetSuggestion>[];
     for (final s in suggestions) {
       out.add(row('suggested', _safe(s.location), '', note: 'stock ${_qty.format(s.stock)}'));

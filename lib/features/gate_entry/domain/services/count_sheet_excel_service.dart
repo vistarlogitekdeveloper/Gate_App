@@ -35,6 +35,8 @@ class CountSheetExcelService {
     required String printedBy,
     DateTime? printedAt,
     CountSheetLocations? locations,
+    // The Put Away user's own sheet: also the suggested bins and blank rows.
+    bool withSuggestions = false,
   }) {
     final excel = Excel.createExcel();
     final sheetName = 'Count Sheet $countSheetNo';
@@ -226,8 +228,8 @@ class CountSheetExcelService {
           for (final p in placed) {
             locRow(p.location, p.qty, ['put away', if (_safe(p.by).isNotEmpty) 'by ${p.by}'].join(' '), done: true);
           }
-          if (!(locs?.fullyPutAway ?? false)) locRow('', null, '');
-        } else {
+          if (!(locs?.fullyPutAway ?? false) && withSuggestions) locRow('', null, '');
+        } else if (withSuggestions) {
           final suggestions = locs?.suggestions ?? const <CountSheetSuggestion>[];
           for (final s in suggestions) {
             locRow(s.location, null, 'suggested · stock ${_qty.format(s.stock)}');
