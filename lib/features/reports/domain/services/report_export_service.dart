@@ -486,6 +486,7 @@ _SheetData _buildGrnReconExcelRows(List<GrnReconReportItem> data) {
   const sheetName = 'Sheet1';
   final headers = <String>[
     'Gate Entry No',
+    'Gate Entry Date',
     'GRN No',
     'PO No',
     'Challan No',
@@ -536,6 +537,7 @@ _SheetData _buildGrnReconExcelRows(List<GrnReconReportItem> data) {
   for (final item in data) {
     rows.add([
       item.gateEntryNo ?? '',
+      gateEntryDateLabel(item.gateEntryAt),
       item.grnNo ?? '',
       item.poNumber ?? '',
       item.challanNo ?? '',
@@ -586,6 +588,12 @@ _SheetData _buildGrnReconExcelRows(List<GrnReconReportItem> data) {
   return (sheetName: sheetName, headers: headers, rows: rows);
 }
 
+/// "01 Dec 2026, 12:58 PM" in local time; '' when there is no gate entry.
+String gateEntryDateLabel(String? iso) {
+  final d = iso == null || iso.isEmpty ? null : DateTime.tryParse(iso);
+  return d == null ? '' : DateFormat('dd MMM yyyy, hh:mm a').format(d.toLocal());
+}
+
 Future<Uint8List> _buildGrnReconPdfBytes(
   List<GrnReconReportItem> data, {
   ExportProgress? onProgress,
@@ -595,6 +603,7 @@ Future<Uint8List> _buildGrnReconPdfBytes(
       pageFormat: PdfPageFormat.a4.landscape,
       headers: const [
         'Gate Entry',
+        'Gate Entry Date',
         'GRN',
         'PO',
         'Challan',
@@ -609,6 +618,7 @@ Future<Uint8List> _buildGrnReconPdfBytes(
       rows: data
           .map((item) => [
                 item.gateEntryNo ?? '',
+                gateEntryDateLabel(item.gateEntryAt),
                 item.grnNo ?? '',
                 item.poNumber ?? '',
                 item.challanNo ?? '',

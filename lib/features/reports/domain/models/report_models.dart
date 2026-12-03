@@ -92,6 +92,8 @@ class GrnReconReportItem with _$GrnReconReportItem {
     @JsonKey(name: 'source_vendor_name') String? sourceVendorName,
     @JsonKey(name: 'buyer_name') String? buyerName,
     @JsonKey(name: 'maker_checker') String? makerChecker,
+    // The gate entry's date and time (server migration 295).
+    @JsonKey(name: 'gate_entry_at') String? gateEntryAt,
   }) = _GrnReconReportItem;
 
   factory GrnReconReportItem.fromJson(Map<String, dynamic> json) {
