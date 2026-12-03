@@ -7,6 +7,7 @@ import '../../../core/auth/user_role.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../../stock/domain/stock_models.dart' show qtyLabel;
+import '../../gate_entry/presentation/count_sheet_print.dart';
 import '../../stock/presentation/stock_widgets.dart' show StockMessage;
 import '../data/put_away_repository.dart';
 import '../domain/put_away_models.dart';
@@ -105,6 +106,33 @@ class _PutAwaySheetPageState extends ConsumerState<PutAwaySheetPage> {
       appBar: AppBar(
         title: Text('Count Sheet ${widget.countSheetNo}'),
         actions: [
+          // The count sheet itself (Receipt and Put Away Sheet): suggested
+          // LX02 bins until put away, then the actual locations.
+          PopupMenuButton<String>(
+            tooltip: 'Count sheet',
+            icon: const Icon(Icons.description_outlined),
+            onSelected: (v) => switch (v) {
+              'excel' => downloadCountSheetExcel(context, ref, widget.countSheetNo),
+              'print' => printCountSheet(context, ref, widget.countSheetNo),
+              _ => viewCountSheet(context, ref, widget.countSheetNo),
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'view',
+                child: ListTile(
+                    dense: true, leading: Icon(Icons.picture_as_pdf_outlined), title: Text('View count sheet (PDF)')),
+              ),
+              PopupMenuItem(
+                value: 'excel',
+                child: ListTile(
+                    dense: true, leading: Icon(Icons.table_view_outlined), title: Text('Download count sheet (Excel)')),
+              ),
+              PopupMenuItem(
+                value: 'print',
+                child: ListTile(dense: true, leading: Icon(Icons.print_outlined), title: Text('Print count sheet')),
+              ),
+            ],
+          ),
           if (canAct && allIds.isNotEmpty)
             PopupMenuButton<String>(
               tooltip: 'Print every sticker',
