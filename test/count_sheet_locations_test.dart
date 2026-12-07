@@ -108,21 +108,57 @@ void main() {
     expect(v('A1'), 'RECEIPT AND PUT AWAY SHEET');
     expect(v('A2'), 'Vistar Logitek Pvt. Ltd. x Knorr-Bremse | Gate Count Sheet');
     expect(v('A5'), '13870');
-    expect(v('D5'), 'MH03CP0772');
-    expect(v('J6'), 'Pawan Putaway', reason: 'Put Away By filled from the app');
-    expect([v('A12'), v('C12'), v('F12'), v('M12'), v('O12'), v('Q12')],
-        ['Sr.', 'Put Away Location', 'Item Code', 'Inv Qty', 'Physical Qty', 'Variance (Physical − Inv)']);
+    // One more column (C) on this sheet: everything from C on is one to the right.
+    expect(v('E5'), 'MH03CP0772');
+    expect(v('K6'), 'Pawan Putaway', reason: 'Put Away By filled from the app');
+    expect([v('A12'), v('B12'), v('C12'), v('D12'), v('G12'), v('N12'), v('P12'), v('R12')], [
+      'Sr.', 'Gate Entry No.', 'Suggested Put Away Location', 'Put Away Location', 'Item Code', 'Inv Qty',
+      'Physical Qty', 'Variance (Physical − Inv)'
+    ]);
 
-    // Item 1, put away in two locations.
-    expect([v('A13'), v('B13'), v('C13'), v('F13'), v('M13'), v('O13')],
-        ['1', 'GE-20261201-0031-86', '2 locations', 'K289350', '1680', '1680']);
-    expect([v('F14'), v('G14'), v('E14')], ['A-01-02', '1000', 'put away by Pawan Putaway']);
-    expect([v('F15'), v('G15')], ['B-07-01', '680']);
-    // Item 2, not yet: the suggested bins with their stock, a qty to write, and a free row.
-    expect([v('A16'), v('F16'), v('C16'), v('O16')], ['2', 'K090599', '', '']);
-    expect([v('F17'), v('G17'), v('E17')], ['C-02-01', 'Qty', 'suggested · stock 300']);
-    expect([v('F18'), v('E18')], ['C-02-04', 'suggested · stock 40']);
-    expect([v('F19'), v('G19')], ['Location', 'Qty']);
+    // Item 1, put away in two locations (no suggestions for it).
+    expect([v('A13'), v('B13'), v('C13'), v('D13'), v('G13'), v('N13'), v('P13')],
+        ['1', 'GE-20261201-0031-86', '', '2 locations', 'K289350', '1680', '1680']);
+    expect([v('C14'), v('G14'), v('H14'), v('F14')], ['', 'A-01-02', '1000', 'put away by Pawan Putaway']);
+    expect([v('G15'), v('H15')], ['B-07-01', '680']);
+    // Item 2, not yet: the suggested bin names (no stock qty) in their own
+    // column, with Location / Qty to write alongside.
+    expect([v('A16'), v('G16'), v('C16'), v('P16')], ['2', 'K090599', '', '']);
+    expect([v('C17'), v('G17'), v('H17'), v('F17')], ['C-02-01', 'Location', 'Qty', '']);
+    expect([v('C18'), v('G18'), v('H18')], ['C-02-04', 'Location', 'Qty']);
+    expect([v('A20'), v('C19')], ['Total Invoices:', '']);
+    expect(v('B20'), contains('COUNTA(F13:F18)'), reason: 'formulas follow the moved columns');
+    expect(v('R13'), contains('P13-N13'));
+  });
+
+  test('Excel, Put Away user: once put away, the actual location + qty sit next to the suggestions', () async {
+    final part = CountSheetLocations.fromJson({
+      'lines': [
+        {
+          'entryId': 'e2', 'poNumber': '5501153384', 'materialCode': 'K090599', 'qty': 459, 'putAway': 300,
+          'places': [
+            {'location': 'NM_WH_26', 'qty': 300, 'by': 'Pawan Putaway'},
+          ],
+          'suggestions': [
+            {'location': 'NM_WH_26', 'available': 300},
+            {'location': 'FLOOR', 'available': 10},
+            {'location': 'F1904', 'available': 5},
+          ],
+        },
+      ],
+    });
+    final bytes = CountSheetExcelService.build(
+      countSheetNo: '13870', entries: [_entries[1]], orgCode: 'KB', orgName: 'Default Organization',
+      printedBy: 'Pawan Putaway', locations: part, withSuggestions: true,
+    );
+    final sh = Excel.decodeBytes(bytes)['Count Sheet 13870'];
+    String v(String ref) => sh.cell(CellIndex.indexByString(ref)).value?.toString() ?? '';
+    expect([v('A13'), v('D13'), v('P13')], ['1', 'NM_WH_26', '300']);
+    expect([v('C14'), v('G14'), v('H14')], ['NM_WH_26', 'NM_WH_26', '300']);
+    // 159 still to put away: rows to write it in, beside the other suggestions.
+    expect([v('C15'), v('G15'), v('H15')], ['FLOOR', 'Location', 'Qty']);
+    expect([v('C16'), v('G16'), v('H16')], ['F1904', 'Location', 'Qty']);
+    expect(v('A18'), 'Total Invoices:');
   });
 
   test('Excel, everyone else: the usual sheet plus the actual put-away rows, no suggestions', () async {

@@ -520,17 +520,37 @@ class CountSheetPdfService {
     ('Storage Type\n(P1 / P2 / P3)', 0, pw.Alignment.center), // takes the rest
   ];
 
+  /// The Put Away user's sheet: one more column after the Gate Entry No. --
+  /// the suggested LX02 bins, names only -- with a few columns a little
+  /// narrower so the page still fits.
+  static const _columnsWithSuggestions = <(String, double, pw.Alignment)>[
+    ('Sr.', 22, pw.Alignment.center),
+    ('Gate Entry No.', 88, pw.Alignment.centerLeft),
+    ('Suggested Put\nAway Location', 70, pw.Alignment.centerLeft),
+    ('Put Away\nLocation', 58, pw.Alignment.center),
+    ('GRN No.', 46, pw.Alignment.center),
+    ('Invoice No.', 78, pw.Alignment.centerLeft),
+    ('Item Code', 78, pw.Alignment.centerLeft),
+    ('No. of Boxes x\nQty per Box', 62, pw.Alignment.center),
+    ('Box / Bin / Bag /\nPetty / Jali', 66, pw.Alignment.center),
+    ('No. of\nPallet', 36, pw.Alignment.center),
+    ('Inv Qty', 56, pw.Alignment.centerRight),
+    ('Physical\nQty', 52, pw.Alignment.center),
+    ('Storage Type\n(P1 / P2 / P3)', 0, pw.Alignment.center), // takes the rest
+  ];
+
   static pw.Widget _linesTable({
     required List<_Line> lines,
     required int rowCount,
     bool withSuggestions = false,
     bool showVendor = false,
   }) {
+    final columns = withSuggestions ? _columnsWithSuggestions : _columns;
     final widths = <int, pw.TableColumnWidth>{
-      for (var i = 0; i < _columns.length; i++)
-        i: _columns[i].$2 == 0
+      for (var i = 0; i < columns.length; i++)
+        i: columns[i].$2 == 0
             ? const pw.FlexColumnWidth()
-            : pw.FixedColumnWidth(_columns[i].$2),
+            : pw.FixedColumnWidth(columns[i].$2),
     };
 
     pw.Widget cell(String text,
@@ -568,7 +588,7 @@ class CountSheetPdfService {
       repeat: true,
       decoration: const pw.BoxDecoration(color: _headFill),
       children: [
-        for (final (title, _, _) in _columns)
+        for (final (title, _, _) in columns)
           pw.Container(
             alignment: pw.Alignment.center,
             padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
@@ -586,7 +606,7 @@ class CountSheetPdfService {
       if (line == null) {
         rows.add(pw.TableRow(decoration: zebra, children: [
           cell('${i + 1}', align: pw.Alignment.center, size: 7.5),
-          for (var c = 1; c < _columns.length; c++) cell(''),
+          for (var c = 1; c < columns.length; c++) cell(''),
         ]));
         continue;
       }
@@ -598,6 +618,7 @@ class CountSheetPdfService {
       rows.add(pw.TableRow(decoration: zebra, children: [
         cell('${i + 1}', align: pw.Alignment.center, size: 7.5),
         cell(_safe(line.entry.gateEntryNo), bold: true, size: 7.8),
+        if (withSuggestions) cell(''),
         cell(placed.isEmpty
             ? ''
             : placed.length == 1
@@ -637,18 +658,19 @@ class CountSheetPdfService {
   }
 
   /// Under an item: where it went (location + qty, by whom) -- on every
-  /// sheet. On the Put Away user's sheet only, while nothing is put away, the
-  /// suggested bins with the stock in them and a qty to write, plus room for
-  /// one more location.
+  /// sheet. On the Put Away user's sheet, also the suggested bin names in
+  /// their own column, one per row, with Location / Qty to write alongside
+  /// while the item is not all put away.
   static int _locationRowCount(_Line line, bool withSuggestions) {
     final locs = line.locations;
     if (line.itemCode == null) return 0;
-    if (locs != null && locs.places.isNotEmpty) {
-      return locs.places.length + (!locs.fullyPutAway && withSuggestions ? 1 : 0);
-    }
-    if (!withSuggestions) return 0;
-    final n = locs?.suggestions.length ?? 0;
-    return n + 1 + (n == 0 ? 1 : 0);
+    final placed = locs?.places.length ?? 0;
+    if (!withSuggestions) return placed;
+    final open = !(locs?.fullyPutAway ?? false);
+    final suggested = locs?.suggestions.length ?? 0;
+    if (open && placed == 0 && suggested == 0) return 2;
+    final rows = placed + (open ? 1 : 0);
+    return suggested > rows ? suggested : rows;
   }
 
   static List<pw.TableRow> _locationRows(
@@ -660,35 +682,44 @@ class CountSheetPdfService {
     final locs = line.locations;
     final out = <pw.TableRow>[];
     if (line.itemCode == null) return out;
-    pw.TableRow row(String tag, String location, String qty, {String? note, bool filled = false}) => pw.TableRow(
+    final columns = withSuggestions ? _columnsWithSuggestions : _columns;
+    // place: put away there (location + qty, by whom); blank: Location / Qty
+    // to write; neither: empty. suggested: a bin name for the extra column.
+    pw.TableRow row({CountSheetPlace? place, bool blank = false, String suggested = ''}) => pw.TableRow(
           decoration: zebra,
           children: [
             cell(''),
-            cell(tag, align: pw.Alignment.centerRight, size: 6.5),
+            cell(place == null ? '' : 'put away', align: pw.Alignment.centerRight, size: 6.5),
+            if (withSuggestions) cell(_safe(suggested), bold: true, size: 7.8),
             cell(''),
             cell(''),
             cell(''),
-            cell(location.isEmpty ? 'Location' : location,
-                bold: filled || location.isNotEmpty, size: location.isEmpty ? 6.5 : 8),
-            cell(qty.isEmpty ? 'Qty' : qty, align: pw.Alignment.center, bold: filled, size: qty.isEmpty ? 6.5 : 8, sub: note),
-            for (var c = 7; c < _columns.length; c++) cell(''),
+            place != null
+                ? cell(_safe(place.location), bold: true, size: 8)
+                : cell(blank ? 'Location' : '', size: 6.5),
+            place != null
+                ? cell(_qty.format(place.qty), align: pw.Alignment.center, bold: true, size: 8, sub: _safe(place.by))
+                : cell(blank ? 'Qty' : '', align: pw.Alignment.center, size: 6.5),
+            for (var c = withSuggestions ? 8 : 7; c < columns.length; c++) cell(''),
           ],
         );
-    if (locs != null && locs.places.isNotEmpty) {
-      for (final p in locs.places) {
-        out.add(row('put away', _safe(p.location), _qty.format(p.qty), note: _safe(p.by), filled: true));
+    final placed = locs?.places ?? const <CountSheetPlace>[];
+    if (!withSuggestions) {
+      for (final p in placed) {
+        out.add(row(place: p));
       }
-      if (!locs.fullyPutAway && withSuggestions) out.add(row('', '', ''));
       return out;
     }
-    // Not put away yet: nothing extra on the usual sheet.
-    if (!withSuggestions) return out;
     final suggestions = locs?.suggestions ?? const <CountSheetSuggestion>[];
-    for (final s in suggestions) {
-      out.add(row('suggested', _safe(s.location), '', note: 'stock ${_qty.format(s.stock)}'));
+    final open = !(locs?.fullyPutAway ?? false);
+    final rows = _locationRowCount(line, true);
+    for (var i = 0; i < rows; i++) {
+      out.add(row(
+        place: i < placed.length ? placed[i] : null,
+        blank: i >= placed.length && open,
+        suggested: i < suggestions.length ? suggestions[i].location : '',
+      ));
     }
-    out.add(row('', '', ''));
-    if (suggestions.isEmpty) out.add(row('', '', ''));
     return out;
   }
 
