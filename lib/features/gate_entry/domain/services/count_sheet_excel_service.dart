@@ -8,7 +8,9 @@ import 'count_sheet_pdf_service.dart';
 /// The count sheet (Receipt and Put Away Sheet) as an Excel file, in the
 /// warehouse's own layout: the header band, one row per item, and under each
 /// item its Location / Qty rows -- the actual put-away locations once
-/// recorded, else the suggested LX02 bins (with their stock) to choose from.
+/// recorded. The Put Away user's sheet has one more column, right after the
+/// Gate Entry No.: the suggested LX02 bins (names only), one per row under the
+/// item, with the actual location + qty written alongside.
 /// Yellow cells are for the warehouse to fill; blue cells are calculated.
 class CountSheetExcelService {
   CountSheetExcelService._();
@@ -16,7 +18,6 @@ class CountSheetExcelService {
   static final _date = DateFormat('dd MMM yyyy');
   static final _time = DateFormat('hh:mm a');
   static final _printed = DateFormat('dd MMM yyyy, hh:mm a');
-  static final _qty = NumberFormat('#,##0.###');
 
   static final _yellow = ExcelColor.fromHexString('FFFFF2CC');
   static final _blue = ExcelColor.fromHexString('FFDDEBF7');
@@ -69,19 +70,35 @@ class CountSheetExcelService {
           bottomBorder: border ? thin : null,
         );
     CellIndex at_(String ref) => CellIndex.indexByString(ref);
-    void put(String ref, Object? value, {CellStyle? s}) {
+    // The Put Away user's sheet inserts the Suggested Put Away Location column
+    // at C: every column from C on (and the formulas pointing at them) moves
+    // one to the right. The layout below is written in the usual columns.
+    final shift = withSuggestions ? 1 : 0;
+    final colRef = RegExp(r'\b([A-Z])(\d+)\b');
+    String moved(String ref) => shift == 0
+        ? ref
+        : ref.replaceAllMapped(colRef, (m) {
+            final c = m[1]!.codeUnitAt(0);
+            return '${c >= 0x43 ? String.fromCharCode(c + shift) : m[1]}${m[2]}';
+          });
+    void write(String ref, Object? value, {CellStyle? s}) {
       final cell = sh.cell(at_(ref));
       cell.value = switch (value) {
         null => null,
         int v => IntCellValue(v),
         double v => v == v.roundToDouble() && v.abs() < 1e15 ? IntCellValue(v.round()) : DoubleCellValue(v),
-        String v when v.startsWith('=') => FormulaCellValue(v.substring(1)),
+        String v when v.startsWith('=') => FormulaCellValue(moved(v.substring(1))),
         _ => TextCellValue(value.toString()),
       };
       if (s != null) cell.cellStyle = s;
     }
 
-    void merge(String a, String b) => sh.merge(at_(a), at_(b));
+    void put(String ref, Object? value, {CellStyle? s}) => write(moved(ref), value, s: s);
+    void merge(String a, String b) => sh.merge(at_(moved(a)), at_(moved(b)));
+    // The extra column itself (only on the Put Away user's sheet).
+    void putSuggested(int row, String? value, CellStyle s) {
+      if (withSuggestions) write('C$row', value, s: s);
+    }
 
     final sorted = [...entries]..sort((a, b) => (a.gateEntryNo ?? '').compareTo(b.gateEntryNo ?? ''));
     String distinct(Iterable<String?> values) {
@@ -177,6 +194,7 @@ class CountSheetExcelService {
     }
     put('G12', null, s: head);
     merge('F12', 'G12');
+    putSuggested(12, 'Suggested Put Away Location', head);
     sh.setRowHeight(11, 30);
 
     final plain = style(border: true);
@@ -195,6 +213,7 @@ class CountSheetExcelService {
         final placed = locs?.places ?? const <CountSheetPlace>[];
         put('A$r', sr, s: plain);
         put('B$r', _safe(e.gateEntryNo), s: bold);
+        putSuggested(r, null, plain);
         put('C$r', placed.isEmpty ? null : placed.length == 1 ? placed.first.location : '${placed.length} locations',
             s: placed.isEmpty ? fill : filled);
         put('D$r', null, s: fill);
@@ -212,30 +231,46 @@ class CountSheetExcelService {
         put('Q$r', '=IF(OR(M$r="",O$r=""),"",O$r-M$r)', s: calc);
         r += 1;
 
-        // Location / Qty rows under the item.
-        void locRow(String location, Object? qty, String note, {bool done = false}) {
+        // Rows under the item: the actual put-away Location / Qty (yellow to
+        // write while not all of it is put away); on the Put Away user's
+        // sheet the suggested bin names alongside, in their own column.
+        final writeIn = style(color: _muted, fill: _yellow, border: true);
+        void locRow({CountSheetPlace? place, bool blank = false, String suggested = ''}) {
           for (final c in ['A', 'B', 'C', 'D', 'E', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q']) {
             put('$c$r', null, s: plain);
           }
-          put('E$r', note.isEmpty ? null : note, s: small);
-          put('F$r', location.isEmpty ? 'Location' : location,
-              s: location.isEmpty ? style(color: _muted, fill: _yellow, border: true) : (done ? filled : bold));
-          put('G$r', qty ?? 'Qty', s: qty == null ? style(color: _muted, fill: _yellow, border: true) : filled);
+          putSuggested(r, suggested.isEmpty ? null : suggested, suggested.isEmpty ? plain : bold);
+          if (place != null) {
+            put('E$r', ['put away', if (_safe(place.by).isNotEmpty) 'by ${place.by}'].join(' '), s: small);
+            put('F$r', place.location, s: filled);
+            put('G$r', place.qty, s: filled);
+          } else if (blank) {
+            put('F$r', 'Location', s: writeIn);
+            put('G$r', 'Qty', s: writeIn);
+          } else {
+            put('F$r', null, s: plain);
+            put('G$r', null, s: plain);
+          }
           r += 1;
         }
 
-        if (placed.isNotEmpty) {
+        if (!withSuggestions) {
           for (final p in placed) {
-            locRow(p.location, p.qty, ['put away', if (_safe(p.by).isNotEmpty) 'by ${p.by}'].join(' '), done: true);
+            locRow(place: p);
           }
-          if (!(locs?.fullyPutAway ?? false) && withSuggestions) locRow('', null, '');
-        } else if (withSuggestions) {
+        } else {
           final suggestions = locs?.suggestions ?? const <CountSheetSuggestion>[];
-          for (final s in suggestions) {
-            locRow(s.location, null, 'suggested · stock ${_qty.format(s.stock)}');
+          final open = !(locs?.fullyPutAway ?? false);
+          var rows = placed.length + (open ? 1 : 0);
+          if (suggestions.length > rows) rows = suggestions.length;
+          if (open && placed.isEmpty && suggestions.isEmpty) rows = 2;
+          for (var i = 0; i < rows; i++) {
+            locRow(
+              place: i < placed.length ? placed[i] : null,
+              blank: i >= placed.length && open,
+              suggested: i < suggestions.length ? suggestions[i].location : '',
+            );
           }
-          locRow('', null, '');
-          if (suggestions.isEmpty) locRow('', null, '');
         }
       }
     }
@@ -278,15 +313,16 @@ class CountSheetExcelService {
         'Count Sheet $countSheetNo | Printed ${_printed.format(at)}${printedBy.isEmpty ? '' : ' by $printedBy'} | Vistar Gate Reco',
         s: style(size: 8, color: _muted));
     put('A${r + 1}',
-        'Yellow cells = to be filled by warehouse. Green = recorded in the app (put away). Blue cells = calculated. '
-        '"suggested" = a bin holding this part in the latest LX02, with the stock in it.',
+        'Yellow cells = to be filled by warehouse. Green = recorded in the app (put away). Blue cells = calculated.'
+        '${withSuggestions ? ' Suggested Put Away Location = bins holding this part in the latest LX02.' : ''}',
         s: style(size: 8, color: _muted));
 
     const widths = {
       0: 6.0, 1: 21.0, 2: 14.0, 3: 10.0, 4: 22.0, 5: 13.0, 6: 10.0, 7: 13.0, 8: 9.0, 9: 10.0,
       10: 13.0, 11: 9.0, 12: 10.0, 13: 7.0, 14: 11.0, 15: 13.0, 16: 13.0,
     };
-    widths.forEach(sh.setColumnWidth);
+    widths.forEach((c, w) => sh.setColumnWidth(c >= 2 ? c + shift : c, w));
+    if (withSuggestions) sh.setColumnWidth(2, 22.0);
     return excel.save(fileName: 'Count-Sheet-$countSheetNo.xlsx') ?? const [];
   }
 }
