@@ -7,11 +7,13 @@ import 'dart:io';
 
 import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gate_reco_app/core/auth/user_role.dart';
 import 'package:gate_reco_app/features/gate_entry/domain/models/count_sheet_locations.dart';
 import 'package:gate_reco_app/features/gate_entry/domain/models/gate_entry.dart';
 import 'package:gate_reco_app/features/gate_entry/domain/models/gate_entry_item.dart';
 import 'package:gate_reco_app/features/gate_entry/domain/services/count_sheet_excel_service.dart';
 import 'package:gate_reco_app/features/gate_entry/domain/services/count_sheet_pdf_service.dart';
+import 'package:gate_reco_app/features/gate_entry/presentation/count_sheet_print.dart';
 
 GateEntry _entry(String id, String ge, String inv, String item, String po, int qty) => GateEntry(
       id: id,
@@ -177,5 +179,14 @@ void main() {
     expect([v('A17'), v('F17')], ['', '']);
     expect(v('A18'), 'Total Invoices:');
     expect(v('J6'), 'Pawan Putaway', reason: 'Put Away By filled for everyone');
+  });
+
+  test('the suggestion sheet goes to Put Away and Gate Security; everyone else the usual one', () {
+    expect(countSheetWithSuggestions(UserRole.putAway), isTrue);
+    expect(countSheetWithSuggestions(UserRole.gateSecurity), isTrue);
+    for (final r in UserRole.values.where((r) => r != UserRole.putAway && r != UserRole.gateSecurity)) {
+      expect(countSheetWithSuggestions(r), isFalse, reason: r.name);
+    }
+    expect(countSheetWithSuggestions(null), isFalse);
   });
 }

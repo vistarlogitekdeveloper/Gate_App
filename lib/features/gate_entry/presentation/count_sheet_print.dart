@@ -57,6 +57,12 @@ Future<List<GateEntry>> _entries(WidgetRef ref, String countSheetNo, List<GateEn
   return lines;
 }
 
+/// Who gets the count sheet with the Suggested Put Away Location column (and
+/// Location / Qty rows to write on): the Put Away user and Gate Security.
+/// Everyone else gets the usual sheet with the actual put-away rows.
+bool countSheetWithSuggestions(UserRole? role) =>
+    role == UserRole.putAway || role == UserRole.gateSecurity;
+
 /// The sheet's PDF, with each item's put-away locations (or suggestions).
 Future<Uint8List> _buildPdf(
   WidgetRef ref,
@@ -76,7 +82,7 @@ Future<Uint8List> _buildPdf(
     orgName: auth?.organization.name ?? '',
     printedBy: auth?.fullName ?? '',
     locations: results[1] as CountSheetLocations?,
-    withSuggestions: auth?.role == UserRole.putAway,
+    withSuggestions: countSheetWithSuggestions(auth?.role),
   );
 }
 
@@ -105,7 +111,7 @@ Future<void> downloadCountSheetExcel(
           orgName: auth?.organization.name ?? '',
           printedBy: auth?.fullName ?? '',
           locations: results[1] as CountSheetLocations?,
-          withSuggestions: auth?.role == UserRole.putAway,
+          withSuggestions: countSheetWithSuggestions(auth?.role),
         );
       },
       label: 'Preparing count sheet...',
