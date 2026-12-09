@@ -14,6 +14,7 @@ import '../../features/gate_entry/presentation/gate_entry_page.dart';
 import '../../features/reconciliation/presentation/reco_page.dart';
 import '../../features/reports/presentation/reports_page.dart';
 import '../../features/vendor/presentation/vendor_master_page.dart';
+import '../../features/admin_users/presentation/users_page.dart';
 import '../auth/session_controller.dart';
 import '../auth/user_role.dart';
 import '../auth/session_state.dart';
@@ -98,6 +99,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           role != UserRole.admin) {
         return '/app/dashboard';
       }
+      // Users (logins, new passwords) are admin only, as is the API.
+      if (state.matchedLocation == '/app/users' && role != UserRole.admin) {
+        return '/app/dashboard';
+      }
 
       return null;
     },
@@ -149,6 +154,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                   break;
                 case 11:
                   context.go('/app/put-away');
+                  break;
+                case 12:
+                  context.go('/app/users');
                   break;
               }
             },
@@ -207,6 +215,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/app/deleted-gate-entries',
             builder: (context, state) => const DeletedGateEntriesPage(),
           ),
+          GoRoute(
+            path: '/app/users',
+            builder: (context, state) => const UsersPage(),
+          ),
         ],
       ),
     ],
@@ -225,6 +237,7 @@ int _indexFromLocation(String location) {
   if (location.startsWith('/app/stock')) return 9;
   if (location.startsWith('/app/supervisor')) return 10;
   if (location.startsWith('/app/put-away')) return 11;
+  if (location.startsWith('/app/users')) return 12;
   return 0;
 }
 

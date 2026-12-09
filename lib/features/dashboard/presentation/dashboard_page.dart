@@ -101,6 +101,14 @@ class DashboardPage extends ConsumerWidget {
                   isMobile(context) ? '' : 'Vendors',
                 ),
               ),
+            // Users: every login and a new password (admin only). On a
+            // phone the bottom bar has no room, so it is here.
+            if (role == UserRole.admin)
+              TextButton.icon(
+                onPressed: () => context.go('/app/users'),
+                icon: const Icon(Icons.manage_accounts_rounded),
+                label: Text(isMobile(context) ? '' : 'Users'),
+              ),
             if (role.isAdminOrWarehouseManager)
               TextButton.icon(
                 onPressed: () {
