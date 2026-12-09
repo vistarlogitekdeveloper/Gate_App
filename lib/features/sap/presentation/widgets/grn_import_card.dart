@@ -266,8 +266,9 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
               'Required columns: ${grnTemplateRequiredHeaders.join(', ')} '
               '(quantity must be more than 0). Fill challanNo wherever you have '
               'it — that is what matches a GRN to its gate entry; without it the '
-              'row shows as Pending Gate Entry. Dates can be a normal Excel date '
-              'cell or DD/MM/YYYY. Extra SAP columns are kept if present.',
+              'row shows as Pending Gate Entry. invoiceDate is the date on the '
+              'invoice. Dates can be a normal Excel date cell or DD/MM/YYYY. '
+              'Extra SAP columns are kept if present.',
               style: textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
               ),

@@ -500,7 +500,8 @@ _SheetData _buildGrnReconExcelRows(List<GrnReconReportItem> data) {
     'Dublicate',
     'Reference No',
     'Reference',
-    'Document Date',
+    // SAP's Document Date: the invoice date (template column invoiceDate).
+    'Invoice Date (Document Date)',
     'Quantity',
     'Material',
     'Material Document',
