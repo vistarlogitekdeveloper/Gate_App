@@ -34,6 +34,15 @@ void main() {
     ]..sort());
   });
 
+  test('invoiceDate is offered (optional), next to challanNo', () {
+    final headers = kGrnTemplateColumns.map((c) => c.header).toList();
+    expect(headers.indexOf('invoiceDate'), headers.indexOf('challanNo') + 1);
+    expect(
+      kGrnTemplateColumns.firstWhere((c) => c.header == 'invoiceDate').isRequired,
+      isFalse,
+    );
+  });
+
   test('challanNo is offered, since reconciliation matches on it', () {
     final headers = kGrnTemplateColumns.map((c) => c.header);
     expect(headers, contains('challanNo'));

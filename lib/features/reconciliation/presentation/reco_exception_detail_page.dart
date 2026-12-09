@@ -289,7 +289,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                     ),
                     _infoBlock(
                       context,
-                      'Document Date',
+                      'Invoice Date',
                       entry.documentDate != null
                           ? DateFormat('MMM dd, yyyy')
                               .format(entry.documentDate!.toLocal())
@@ -393,6 +393,15 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                       record.grnPostingDate != null
                           ? DateFormat('MMM dd, yyyy')
                               .format(record.grnPostingDate!.toLocal())
+                          : '-',
+                      isMob,
+                    ),
+                    _infoBlock(
+                      context,
+                      'GRN Invoice Date',
+                      record.grnInvoiceDate != null
+                          ? DateFormat('MMM dd, yyyy')
+                              .format(record.grnInvoiceDate!.toLocal())
                           : '-',
                       isMob,
                     ),
