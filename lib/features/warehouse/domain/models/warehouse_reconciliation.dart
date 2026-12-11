@@ -12,6 +12,9 @@ class ReasonCode {
   static const vendorMissing = 'VENDOR_MISSING';
   static const vendorMismatch = 'VENDOR_MISMATCH';
   static const qtyMismatch = 'QTY_MISMATCH';
+  // Invoice date on the gate entry differs from the SAP GRN's (status
+  // wrong_po_material; the server labels it "Invoice Date Mismatch").
+  static const invoiceDateMismatch = 'INVOICE_DATE_MISMATCH';
 }
 
 /// Row in the gate-entry-centric reconciliation list.
