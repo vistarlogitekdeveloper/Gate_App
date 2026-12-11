@@ -716,6 +716,11 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
     final grnPo = record.poNumber;
     final grnMaterial = record.materialCode;
     final grnQty = record.grnQty;
+    // Invoice dates: what the gate typed vs the SAP GRN upload's invoiceDate.
+    String day(DateTime? d) =>
+        d == null ? '' : DateFormat('dd MMM yyyy').format(d.toLocal());
+    final entryInvoiceDate = day(entry.documentDate);
+    final grnInvoiceDate = day(record.grnInvoiceDate);
 
     // Helper: build a row, marking it as "different" when both sides have a
     // value and they don't match (trim + case-insensitive for strings).
@@ -788,6 +793,15 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
             ),
         ];
 
+      case ReasonCode.invoiceDateMismatch:
+        return [
+          row(
+            label: 'Invoice Date',
+            entryValue: entryInvoiceDate,
+            grnValue: grnInvoiceDate,
+          ),
+        ];
+
       case ReasonCode.multipleGrnFound:
         // Rendered separately as a list of GRN numbers — return empty so the
         // section card switches to _buildDuplicateGrnSection instead.
@@ -828,6 +842,11 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
           label: 'Quantity',
           entryValue: entryQty == 0 ? '' : entryQty.toString(),
           grnValue: grnQty == 0 ? '' : grnQty.toString(),
+        ),
+        row(
+          label: 'Invoice Date',
+          entryValue: entryInvoiceDate,
+          grnValue: grnInvoiceDate,
         ),
       ];
     }
