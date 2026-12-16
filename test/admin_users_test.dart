@@ -49,4 +49,21 @@ void main() {
     expect(m, contains('Organisation: KB'));
     expect(m, contains('Password: Gate#Guard2026'));
   });
+
+  test('the add / edit form check', () {
+    expect(userFormProblem(name: 'N', email: 'n@kb.test', role: 'put_away'), contains('name'));
+    expect(userFormProblem(name: 'Neha', email: 'not-an-email', role: 'put_away'), contains('email'));
+    expect(userFormProblem(name: 'Neha', email: 'n@kb.test', role: null), contains('role'));
+    expect(userFormProblem(name: ' Neha ', email: ' n@kb.test ', role: 'put_away'), isNull);
+  });
+
+  test('the role list matches the server', () {
+    expect(kGateRoles.map((r) => r.key), contains('supervisor'));
+    expect(kGateRoles.map((r) => r.key), isNot(contains('super_admin')));
+  });
+
+  test('delete refused for a login with records: the message is kept', () {
+    const e = UserHasRecords('Gopal Guard has records in Gate (gate entries). Switch the login off instead.');
+    expect(e.toString(), startsWith('Gopal Guard has records'));
+  });
 }

@@ -86,17 +86,130 @@ String loginMessage({
       'Please change it after signing in (Change Password).',
     ].join('\n');
 
+/// A role the admin can give (key as stored, label as shown).
+class GateRole {
+  final String key;
+  final String label;
+  const GateRole(this.key, this.label);
+}
+
+/// Gate's roles, used until the server's list arrives (it sends the same).
+const kGateRoles = <GateRole>[
+  GateRole('admin', 'Admin'),
+  GateRole('warehouse_manager', 'Warehouse Manager'),
+  GateRole('wh_manager', 'Warehouse Manager (reports only)'),
+  GateRole('warehouse_executive', 'Warehouse Executive'),
+  GateRole('gate_security', 'Gate Security'),
+  GateRole('supervisor', 'Supervisor'),
+  GateRole('put_away', 'Put Away'),
+];
+
+/// Delete was refused because the login has records in Gate (gate entries,
+/// approvals, history): deleting would blank their name on them. Switch the
+/// login off instead. [message] is the server's explanation.
+class UserHasRecords implements Exception {
+  final String message;
+  const UserHasRecords(this.message);
+  @override
+  String toString() => message;
+}
+
+/// Client-side check of the user form (the server checks the same).
+String? userFormProblem({required String name, required String email, required String? role}) {
+  if (name.trim().length < 2) return 'Enter the name (at least 2 characters).';
+  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email.trim())) return 'Enter a valid email address.';
+  if (role == null || role.isEmpty) return 'Choose a role.';
+  return null;
+}
+
 class AdminUsersRepository {
   final ApiClient _api;
   AdminUsersRepository(this._api);
 
-  Future<List<GateUserRow>> list() async {
+  static String _msg(Object e) => e.toString().replaceFirst('Exception: ', '');
+
+  /// Every login of the organisation, and the roles the admin can give.
+  Future<({List<GateUserRow> users, List<GateRole> roles})> list() async {
     final res = await _api.getRaw('/admin/users');
     final data = res['data'];
     if (res['success'] != true || data is! List) {
       throw Exception(res['message']?.toString() ?? 'Could not load users.');
     }
-    return data.whereType<Map<String, dynamic>>().map(GateUserRow.fromJson).toList();
+    final rawRoles = res['roles'];
+    final roles = rawRoles is List
+        ? rawRoles
+            .whereType<Map>()
+            .map((r) => GateRole(r['key'].toString(), (r['label'] ?? r['key']).toString()))
+            .toList()
+        : kGateRoles;
+    return (
+      users: data.whereType<Map<String, dynamic>>().map(GateUserRow.fromJson).toList(),
+      roles: roles.isEmpty ? kGateRoles : roles,
+    );
+  }
+
+  /// A new login. No [password] = the server generates one. Returns the
+  /// user and the password to hand over.
+  Future<({GateUserRow user, String password})> create({
+    required String name,
+    required String email,
+    required String role,
+    String? employeeCode,
+    String? password,
+  }) async {
+    final res = await _api.postRaw('/admin/users', data: {
+      'name': name.trim(),
+      'email': email.trim(),
+      'role': role,
+      'employeeCode': (employeeCode ?? '').trim(),
+      if (password != null) 'password': password,
+    });
+    final data = res['data'];
+    if (res['success'] != true || data is! Map || data['user'] is! Map) {
+      throw Exception(res['message']?.toString() ?? 'Could not create the user.');
+    }
+    final generated = data['password'];
+    return (
+      user: GateUserRow.fromJson(Map<String, dynamic>.from(data['user'] as Map)),
+      password: password ?? (generated is String ? generated : ''),
+    );
+  }
+
+  /// Change any of name, email, employee code ('' clears it), role, active.
+  Future<GateUserRow> update(
+    String userId, {
+    String? name,
+    String? email,
+    String? employeeCode,
+    String? role,
+    bool? active,
+  }) async {
+    final res = await _api.patchRaw('/admin/users/${Uri.encodeComponent(userId)}', data: {
+      if (name != null) 'name': name.trim(),
+      if (email != null) 'email': email.trim(),
+      if (employeeCode != null) 'employeeCode': employeeCode.trim(),
+      if (role != null) 'role': role,
+      if (active != null) 'active': active,
+    });
+    final data = res['data'];
+    if (res['success'] != true || data is! Map || data['user'] is! Map) {
+      throw Exception(res['message']?.toString() ?? 'Could not save the user.');
+    }
+    return GateUserRow.fromJson(Map<String, dynamic>.from(data['user'] as Map));
+  }
+
+  /// Delete a login. Throws [UserHasRecords] when it has records in Gate.
+  Future<void> delete(String userId) async {
+    try {
+      final res = await _api.deleteRaw('/admin/users/${Uri.encodeComponent(userId)}');
+      if (res['success'] != true) {
+        throw Exception(res['message']?.toString() ?? 'Could not delete the user.');
+      }
+    } catch (e) {
+      final m = _msg(e);
+      if (m.contains('has records in Gate')) throw UserHasRecords(m);
+      rethrow;
+    }
   }
 
   /// A new password: typed ([password]) or generated by the server.
