@@ -26,7 +26,10 @@ class GrnTemplateColumn {
 ///
 /// challanNo is optional to the parser but is what links a GRN to its gate
 /// entry during reconciliation — without it the row lands as "Pending Gate
-/// Entry" — so it sits directly after the required block.
+/// Entry" — so it sits directly after the required block, with invoiceDate
+/// (the date on the invoice, as typed at the gate) beside it. The server
+/// keeps invoiceDate as the GRN's document date; SAP's own export calls the
+/// same column "Document Date", which the server also reads.
 const List<GrnTemplateColumn> kGrnTemplateColumns = <GrnTemplateColumn>[
   GrnTemplateColumn('grnNumber', isRequired: true),
   GrnTemplateColumn('poNumber', isRequired: true),
@@ -34,6 +37,7 @@ const List<GrnTemplateColumn> kGrnTemplateColumns = <GrnTemplateColumn>[
   GrnTemplateColumn('postingDate', isRequired: true),
   GrnTemplateColumn('grnQty', isRequired: true),
   GrnTemplateColumn('challanNo'),
+  GrnTemplateColumn('invoiceDate'),
   GrnTemplateColumn('vendorCode'),
   GrnTemplateColumn('vendorName'),
 ];

@@ -12,6 +12,9 @@ class ReasonCode {
   static const vendorMissing = 'VENDOR_MISSING';
   static const vendorMismatch = 'VENDOR_MISMATCH';
   static const qtyMismatch = 'QTY_MISMATCH';
+  // Invoice date on the gate entry differs from the SAP GRN's (status
+  // wrong_po_material; the server labels it "Invoice Date Mismatch").
+  static const invoiceDateMismatch = 'INVOICE_DATE_MISMATCH';
 }
 
 /// Row in the gate-entry-centric reconciliation list.
@@ -59,6 +62,8 @@ class WarehouseReconciliationRecord {
   final String grnNumber;
   final num grnQty;
   final DateTime? grnPostingDate;
+  /// Invoice date from the SAP GRN upload (invoiceDate / Document Date column).
+  final DateTime? grnInvoiceDate;
   final DateTime? importedAt;
   final String grnVendorName;
   final String grnVendorCode;
@@ -95,6 +100,7 @@ class WarehouseReconciliationRecord {
     required this.grnNumber,
     required this.grnQty,
     required this.grnPostingDate,
+    this.grnInvoiceDate,
     required this.importedAt,
     required this.grnVendorName,
     required this.grnVendorCode,
@@ -141,6 +147,9 @@ class WarehouseReconciliationRecord {
       // earlier versions used `postingDate`. Accept either.
       grnPostingDate:
           _readDate(json['grnPostingDate'] ?? json['postingDate']),
+      // Same pattern: `grnInvoiceDate` on gate rows, `invoiceDate` on orphans.
+      grnInvoiceDate:
+          _readDate(json['grnInvoiceDate'] ?? json['invoiceDate']),
       importedAt: _readDate(json['importedAt']),
       grnVendorName: (json['grnVendorName'] ?? '').toString(),
       grnVendorCode: (json['grnVendorCode'] ?? '').toString(),

@@ -1578,6 +1578,13 @@ class __WarehouseReconciliationViewState
                           : '—',
                     ),
                     row(
+                      'Invoice Date',
+                      item.grnInvoiceDate != null
+                          ? _kShortDateFormat
+                              .format(item.grnInvoiceDate!.toLocal())
+                          : '—',
+                    ),
+                    row(
                       'Imported',
                       item.importedAt != null
                           ? _kListDateFormat.format(item.importedAt!.toLocal())

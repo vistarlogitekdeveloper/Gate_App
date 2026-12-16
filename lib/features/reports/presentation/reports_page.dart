@@ -2068,7 +2068,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             DataColumn(label: Text('Dublicate')),
             DataColumn(label: Text('Reference No')),
             DataColumn(label: Text('Reference')),
-            DataColumn(label: Text('Document Date')),
+            DataColumn(label: Text('Invoice Date (Document Date)')),
             DataColumn(label: Text('Quantity')),
             DataColumn(label: Text('Material')),
             DataColumn(label: Text('Material Document')),
