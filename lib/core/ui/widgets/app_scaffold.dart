@@ -478,6 +478,14 @@ class _DesktopSidebar extends StatelessWidget {
                     isSelected: selectedIndex == 5,
                     onTap: () => onSelect(5),
                   ),
+                  // Users (12): admin only, like Deleted Entries.
+                  _SidebarItem(
+                    icon: Icons.manage_accounts_outlined,
+                    activeIcon: Icons.manage_accounts_rounded,
+                    label: 'Users',
+                    isSelected: selectedIndex == 12,
+                    onTap: () => onSelect(12),
+                  ),
                 ],
               ],
             ),
