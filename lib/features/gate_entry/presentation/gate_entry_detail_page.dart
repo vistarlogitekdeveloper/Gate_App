@@ -141,7 +141,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
 
   Widget _buildGrnExemptAction(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -162,7 +162,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
             ),
           ),
           if (_grnExempt) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               _grnExemptReason == null
                   ? 'Excluded from pending GRN counts.'
@@ -396,7 +396,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
@@ -434,7 +434,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                   // Status badge
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
+                        horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: sc.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
@@ -481,7 +481,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                     context, 'Transporter', entry.transporterName),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
             // ── Vehicle & Driver ─────────────────────────────────
             _sectionCard(
@@ -504,7 +504,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                       context, 'Driver Contact', entry.driverContactNo),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
             // ── Items ─────────────────────────────────────────────
             if (entry.items.isNotEmpty) ...[
@@ -518,7 +518,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
             ],
 
             // ── Meta ─────────────────────────────────────────────
@@ -582,7 +582,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 16, color: color),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Text(
             label,
             style: TextStyle(
@@ -618,7 +618,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
         children: [
           // Section header
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Row(
               children: [
                 Icon(icon,
@@ -637,7 +637,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
           const SizedBox(height: 8),
           const Divider(height: 1),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Column(children: children),
           ),
         ],
@@ -647,7 +647,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
 
   Widget _detailRow(BuildContext context, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -680,11 +680,11 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
     final materialCode = (item.materialCode as String? ?? '').trim();
     final poNumber = (item.poNumber as String? ?? '').trim();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: Theme.of(context)
                   .colorScheme
@@ -698,7 +698,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
               color: Theme.of(context).colorScheme.primary,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -780,7 +780,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
           // independently.
           if (canEdit) _buildGrnExemptAction(context),
           if (showEdit && (showVerify || showApprove || showClose))
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
           Row(
             children: [
               if (showVerify)
@@ -800,7 +800,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                   ),
                 ),
               if (showApprove) ...[
-                if (showVerify) const SizedBox(width: 10),
+                if (showVerify) const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: () => _confirmAndAct(
@@ -813,15 +813,14 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                           .approveEntry(entry.id),
                     ),
                     icon: const Icon(Icons.check_circle_outline, size: 20),
+                    // Primary colour: green/red buttons are kept for status
+                    // and delete only.
                     label: const Text('Approve'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.green,
-                    ),
                   ),
                 ),
               ],
               if (showClose) ...[
-                if (showVerify || showApprove) const SizedBox(width: 10),
+                if (showVerify || showApprove) const SizedBox(width: 12),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _confirmAndAct(
@@ -842,7 +841,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
           ),
           if (showGateOut) ...[
             if (showEdit || showVerify || showApprove || showClose)
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -859,7 +858,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
             ),
           ],
           if (showDelete) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -930,7 +929,6 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
             child: const Text('Cancel'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Acknowledge & Continue'),
           ),
@@ -1684,7 +1682,7 @@ class _WarehouseGateEntryDetailViewState
                           fontWeight: FontWeight.bold,
                         ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(value.isEmpty ? 'Not available' : value),
                 ],
               ),
@@ -1716,7 +1714,7 @@ class _WarehouseGateEntryDetailViewState
               label,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(value.isEmpty ? 'Not available' : value),
           ],
         ),

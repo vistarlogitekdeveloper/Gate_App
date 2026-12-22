@@ -15,6 +15,7 @@ import '../domain/supervisor_models.dart';
 import 'supervisor_sheet_page.dart';
 import '../../../core/ui/formatters.dart';
 import '../../../core/ui/widgets/updated_ago.dart';
+import '../../../core/ui/widgets/card_columns.dart';
 
 final supervisorTime = AppDates.short;
 
@@ -135,7 +136,7 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 10), Flexible(child: Text('Dock & Check'))]),
+        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 12), Flexible(child: Text('Dock & Check'))]),
         actions: [
           IconButton(tooltip: 'Refresh', onPressed: _loading ? null : () => _load(), icon: const Icon(Icons.refresh_outlined)),
           if (mob) const LogoutAction(),
@@ -164,7 +165,7 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
                 isDense: true,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
               ChoiceChip(
                 label: const Text('Work left'),
@@ -210,11 +211,10 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
               )
             else ...[
               if (_loading) const LinearProgressIndicator(minHeight: 2),
-              for (final s in _sheets)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: SupervisorSheetCard(sheet: s, onTap: () => _openSheet(s.countSheetNo)),
-                ),
+              CardColumns(children: [
+                for (final s in _sheets)
+                  SupervisorSheetCard(sheet: s, onTap: () => _openSheet(s.countSheetNo)),
+              ]),
               if (_page < _pages)
                 Center(
                   child: TextButton.icon(
@@ -240,7 +240,7 @@ class SupervisorChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(20),
@@ -283,7 +283,7 @@ class SupervisorSheetCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final s = sheet;
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),

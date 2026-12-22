@@ -229,12 +229,12 @@ class _RolesPageState extends ConsumerState<RolesPage> {
     } else if (_error != null) {
       body = Center(
         child: _Panel(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(24),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.error_outline, color: theme.colorScheme.error),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Flexible(child: Text(_error!)),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             TextButton(onPressed: _load, child: const Text('Try again')),
           ]),
         ),
@@ -246,7 +246,7 @@ class _RolesPageState extends ConsumerState<RolesPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(width: 280, child: _RoleList(roles: _roles, selected: _selected, onPick: _pick)),
-            const SizedBox(width: 20),
+            const SizedBox(width: 24),
             Expanded(child: _detail(context, scroll: true)),
           ],
         ),
@@ -259,7 +259,7 @@ class _RolesPageState extends ConsumerState<RolesPage> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 10), Text('Roles & access')]),
+        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 12), Text('Roles & access')]),
         actions: [
           IconButton(
             tooltip: 'Refresh',
@@ -292,7 +292,7 @@ class _RolesPageState extends ConsumerState<RolesPage> {
             : ('Default access', theme.colorScheme.onSurfaceVariant);
 
     final header = _Panel(
-      padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+      padding: const EdgeInsets.fromLTRB(24, 16, 16, 16),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -305,7 +305,7 @@ class _RolesPageState extends ConsumerState<RolesPage> {
             children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(role.label, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 _Tag(text: status.$1, color: status.$2),
               ]),
               const SizedBox(height: 4),
@@ -339,14 +339,14 @@ class _RolesPageState extends ConsumerState<RolesPage> {
       header,
       if (role.key == 'admin')
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+          padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
           child: Row(children: [
             Icon(Icons.lock_outline, size: 16, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Expanded(child: Text('Users and Roles & access always stay on for Admin.', style: muted)),
           ]),
         ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 16),
       _Panel(
         padding: EdgeInsets.zero,
         child: Column(
@@ -382,7 +382,7 @@ class _RolesPageState extends ConsumerState<RolesPage> {
     ];
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(picker ? 14 : 0, picker ? 4 : 0, picker ? 14 : 0, 16),
+      padding: EdgeInsets.fromLTRB(picker ? 16 : 0, picker ? 4 : 0, picker ? 16 : 0, 16),
       children: children,
     );
   }
@@ -417,7 +417,7 @@ class _Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(6),
@@ -444,7 +444,7 @@ class _RoleList extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text('ROLES', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.1, color: theme.colorScheme.onSurfaceVariant)),
           ),
           for (final r in roles)
@@ -458,7 +458,7 @@ class _RoleList extends StatelessWidget {
                       left: BorderSide(color: r.key == selected ? theme.colorScheme.primary : Colors.transparent, width: 3),
                     ),
                   ),
-                  padding: const EdgeInsets.fromLTRB(13, 10, 12, 10),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                   child: Row(children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -551,13 +551,13 @@ class _AreaSection extends StatelessWidget {
         InkWell(
           onTap: onToggleOpen,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
             child: Row(children: [
               Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
               const SizedBox(width: 12),
               Expanded(child: Text(area.label, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))),
               _Tag(text: label, color: color),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Icon(open ? Icons.expand_less : Icons.expand_more, color: theme.colorScheme.onSurfaceVariant),
             ]),
           ),
@@ -565,7 +565,7 @@ class _AreaSection extends StatelessWidget {
         if (open)
           Container(
             color: theme.colorScheme.onSurface.withValues(alpha: 0.02),
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -667,7 +667,7 @@ class _SaveBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           child: Row(children: [
             Icon(Icons.info_outline, size: 20, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: 8),

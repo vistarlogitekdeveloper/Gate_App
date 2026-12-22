@@ -33,6 +33,7 @@ import '../../warehouse/domain/models/warehouse_reconciliation.dart';
 import '../../warehouse/domain/models/reconciliation_dashboard.dart';
 import '../../../core/ui/formatters.dart';
 import '../../../core/ui/widgets/updated_ago.dart';
+import '../../../core/ui/theme_controller.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -88,7 +89,7 @@ class DashboardPage extends ConsumerWidget {
           title: const Row(
             children: [
               RibbonAccentBar(height: 22),
-              SizedBox(width: 10),
+              SizedBox(width: 12),
               Flexible(
                 child: Text(title, overflow: TextOverflow.ellipsis),
               ),
@@ -118,7 +119,7 @@ class DashboardPage extends ConsumerWidget {
                 icon: const Icon(Icons.admin_panel_settings_outlined),
                 label: Text(isMobile(context) ? '' : 'Roles'),
               ),
-            if (role.isAdminOrWarehouseManager)
+            if (role.isAdminOrWarehouseManager && !isMobile(context))
               TextButton.icon(
                 onPressed: () {
                   Navigator.of(context).push(
@@ -132,6 +133,23 @@ class DashboardPage extends ConsumerWidget {
                   isMobile(context) ? '' : 'Change Password',
                 ),
               ),
+            // Import GRN: a header action instead of a large card that
+            // pushed the numbers below the fold.
+            if (isManager && perms.can('reconciliation.sap_upload'))
+              isMobile(context)
+                  ? IconButton(
+                      tooltip: 'Import GRN',
+                      icon: const Icon(Icons.upload_file_outlined),
+                      onPressed: () => _openGrnImport(context),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: FilledButton.icon(
+                        onPressed: () => _openGrnImport(context),
+                        icon: const Icon(Icons.upload_file_outlined, size: 20),
+                        label: const Text('Import GRN'),
+                      ),
+                    ),
             if (!isMobile(context))
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -151,8 +169,51 @@ class DashboardPage extends ConsumerWidget {
                 }
               },
             ),
-            const ThemeToggleButton(),
-            const LogoutAction(),
+            // Phone: Import GRN and Refresh stay; the rest go in one menu.
+            if (isMobile(context))
+              PopupMenuButton<String>(
+                tooltip: 'More',
+                icon: const Icon(Icons.more_vert),
+                onSelected: (v) {
+                  switch (v) {
+                    case 'password':
+                      Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => const ChangePasswordPage()));
+                    case 'theme':
+                      ref.read(themeControllerProvider.notifier).cycle();
+                    case 'logout':
+                      ref.read(sessionControllerProvider.notifier).logout();
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (role.isAdminOrWarehouseManager)
+                    const PopupMenuItem(
+                      value: 'password',
+                      child: ListTile(
+                        leading: Icon(Icons.lock_reset),
+                        title: Text('Change Password'),
+                      ),
+                    ),
+                  const PopupMenuItem(
+                    value: 'theme',
+                    child: ListTile(
+                      leading: Icon(Icons.contrast),
+                      title: Text('Switch theme'),
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'logout',
+                    child: ListTile(
+                      leading: Icon(Icons.logout),
+                      title: Text('Logout'),
+                    ),
+                  ),
+                ],
+              )
+            else ...[
+              const ThemeToggleButton(),
+              const LogoutAction(),
+            ],
             const SizedBox(width: 8),
           ],
         ),
@@ -164,6 +225,35 @@ class DashboardPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The SAP GRN upload in a dialog. The upload keeps running if the dialog
+/// is closed; its result still shows as a message.
+Future<void> _openGrnImport(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+              const GrnImportCard(),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -512,14 +602,7 @@ class _ManagerDashboard extends ConsumerWidget {
       padding: EdgeInsets.symmetric(horizontal: isMob ? 16 : 24, vertical: 16),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        const GrnImportCard(),
-        const SizedBox(height: 20),
-        const SectionHeader(
-          title: 'KPI Overview',
-          subtitle:
-              'Track gate throughput, GRN health, and exceptions at a glance.',
-        ),
-        const SizedBox(height: 10),
+        const SectionHeader(title: 'Overview', padding: EdgeInsets.only(bottom: 12)),
         if (kpis.hasError)
           _ErrorBanner(message: 'Failed to load KPIs: ${kpis.error}'),
         kpis.when(
@@ -543,7 +626,7 @@ class _ManagerDashboard extends ConsumerWidget {
             label: const Text('Open Review Queue'),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         if (summary.hasError)
           _ErrorBanner(message: 'Failed to load approvals: ${summary.error}'),
         if (summary.isLoading)
@@ -600,7 +683,7 @@ class _ReconciliationOverviewSection extends StatelessWidget {
           title: 'Reconciliation Overview',
           subtitle: 'Track key mismatch and missing GRN exceptions quickly.',
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         data.when(
           loading: () =>
               const SkeletonLoader(width: double.infinity, height: 220),
@@ -620,7 +703,7 @@ class _ReconciliationOverviewSection extends StatelessWidget {
                   summary: overview.summary,
                   isMob: isMob,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 if (unresolved.isEmpty)
                   Card(
                     elevation: 0,
@@ -749,7 +832,7 @@ class _ReconciliationRecordCard extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
@@ -760,7 +843,7 @@ class _ReconciliationRecordCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -801,7 +884,7 @@ class _ReconciliationRecordCard extends StatelessWidget {
             Text('Line Issues: ${record.lineIssueCount}'),
             const SizedBox(height: 4),
             Text(
-              'Date: ${_formatRecoDate(record.reconciledAt)}',
+              'Date: ${_formatRecoDate(record.shownDate)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             Align(
@@ -871,7 +954,7 @@ class _ReconciliationRecordTable extends StatelessWidget {
                   ),
                 )),
                 DataCell(Text(record.qtyVariance.toString())),
-                DataCell(Text(_formatRecoDate(record.reconciledAt))),
+                DataCell(Text(_formatRecoDate(record.shownDate))),
                 DataCell(
                   OutlinedButton(
                     onPressed: () => context.go('/app/reconciliation'),
@@ -919,7 +1002,7 @@ _StatusUi _statusUi(ReconciliationDashboardRecord record) {
 
 Widget _statusChip(String label, Color color) {
   return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     decoration: BoxDecoration(
       color: color.withValues(alpha: 0.12),
       borderRadius: BorderRadius.circular(18),
@@ -937,7 +1020,7 @@ Widget _statusChip(String label, Color color) {
 }
 
 String _formatRecoDate(DateTime? date) {
-  if (date == null) return 'N/A';
+  if (date == null) return '-';
   return AppDates.full.format(date.toLocal());
 }
 
@@ -949,78 +1032,33 @@ class _KpiSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cards = <Widget>[
-      StatCard(
-        title: 'Total Gate Entries (Today/Month)',
-        value:
-            '${metrics.totalGateEntriesToday} / ${metrics.totalGateEntriesMonth}',
-        icon: Icons.local_shipping,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      StatCard(
-        title: 'Gate In',
-        value: metrics.gateInCount.toString(),
-        icon: Icons.login,
-        color: Colors.indigo,
-      ),
-      StatCard(
-        title: 'Gate Out',
-        value: metrics.gateOutCount.toString(),
-        icon: Icons.logout,
-        color: Colors.deepOrange,
-      ),
-      StatCard(
-        title: 'Total GRN Posted',
-        value: metrics.totalGrnPosted.toString(),
-        icon: Icons.check_circle,
-        color: Colors.green,
-      ),
-      StatCard(
-        title: 'Pending GRN Count',
-        value: metrics.pendingGrnCount.toString(),
-        icon: Icons.pending_actions,
-        color: Colors.orange,
-      ),
-      StatCard(
-        title: 'Quantity Mismatch Cases',
-        value: metrics.quantityMismatchCases.toString(),
-        icon: Icons.warning_amber_outlined,
-        color: Colors.redAccent,
-      ),
-      StatCard(
-        title: 'Duplicate GRN Cases',
-        value: metrics.duplicateGrnCases.toString(),
-        icon: Icons.copy_all,
-        color: Colors.red,
-      ),
+    // One strip of numbers instead of 7 tall tiles. Each says what it
+    // counts; the exception counts move to "Needs attention" below.
+    final stats = <_Stat>[
+      _Stat('Gate entries today', '${metrics.totalGateEntriesToday}',
+          'this month ${metrics.totalGateEntriesMonth}'),
+      _Stat('Gate In', '${metrics.gateInCount}', 'not gated out yet'),
+      _Stat('Gate Out', '${metrics.gateOutCount}', null),
+      _Stat('GRN posted', '${metrics.totalGrnPosted}', null),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GridView.builder(
-          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: isMob ? 220 : 280,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: isMob ? 1.2 : 2.2,
-          ),
-          itemCount: cards.length,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemBuilder: (context, index) => cards[index],
-        ),
+        _StatStrip(stats: stats, isMob: isMob),
+        const SizedBox(height: 16),
+        _NeedsAttention(metrics: metrics),
         const SizedBox(height: 16),
         if (isMob) ...[
           _TatCard(metrics: metrics),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           _AgingCard(metrics: metrics),
         ] else
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: _TatCard(metrics: metrics)),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(child: _AgingCard(metrics: metrics)),
             ],
           ),
@@ -1148,13 +1186,13 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
                   style: TextStyle(
                       color: Theme.of(ctx).colorScheme.onSurfaceVariant),
                 ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 'Vehicle has been inside for ${v.durationLabel}.',
                 style: const TextStyle(
                     color: _errorColor, fontWeight: FontWeight.w600),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               const Text(
                 'Record the gate out only once the vehicle has actually left '
                 'the gate. If it is leaving without unloading, say so in the '
@@ -1242,7 +1280,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
     final narrow = isMobile(context);
 
     Widget durationChip(_OverdueVehicle v) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
             color: _errorColor.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(12),
@@ -1292,12 +1330,12 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
         borderRadius: BorderRadius.circular(10),
         onTap: hasId || v.countSheetNo != null ? () => _open(v) : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           child: Row(
             children: [
               const Icon(Icons.local_shipping_outlined,
                   size: 20, color: _errorColor),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1317,7 +1355,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
                             ?.copyWith(color: Colors.grey.shade600),
                       ),
                     if (narrow) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           durationChip(v),
@@ -1330,11 +1368,11 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
                 ),
               ),
               if (!narrow) ...[
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 durationChip(v),
               ],
               if (!narrow && canGateOut && hasId) ...[
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 gateOutButton(v),
               ],
             ],
@@ -1351,7 +1389,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
         side: BorderSide(color: _errorColor.withValues(alpha: 0.4)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1359,7 +1397,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
               children: [
                 const Icon(Icons.warning_amber_outlined,
                     color: _errorColor, size: 24),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     '${vehicles.length} vehicle${vehicles.length == 1 ? '' : 's'} '
@@ -1383,7 +1421,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
                     ?.copyWith(color: Colors.grey.shade700),
               ),
             ],
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             ...visible.map(row),
             if (vehicles.length > _maxVisible) ...[
               const SizedBox(height: 4),
@@ -1429,7 +1467,7 @@ class _TatCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1440,7 +1478,7 @@ class _TatCard extends StatelessWidget {
                   .titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             _infoRow(
               context,
               Icons.timer,
@@ -1448,7 +1486,7 @@ class _TatCard extends StatelessWidget {
               'VTAT (Gate In → Gate Out)',
               vtatValue,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             _infoRow(
               context,
               Icons.dock,
@@ -1482,7 +1520,7 @@ class _AgingCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1493,13 +1531,13 @@ class _AgingCard extends StatelessWidget {
                   .titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             _infoRow(context, Icons.date_range, Colors.green, '0-1 Day',
                 '${metrics.pendingGrnAging0To1}'),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             _infoRow(context, Icons.date_range, Colors.orange, '2-3 Days',
                 '${metrics.pendingGrnAging2To3}'),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             _infoRow(context, Icons.date_range, Colors.red, '> 3 Days',
                 '${metrics.pendingGrnAgingMoreThan3}'),
           ],
@@ -1564,7 +1602,7 @@ class _ErrorBanner extends StatelessWidget {
         children: [
           Icon(Icons.error_outline,
               color: Theme.of(context).colorScheme.onErrorContainer),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               message,
@@ -1637,7 +1675,7 @@ class _StatCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Text(
                       value,
                       style: Theme.of(context)
@@ -1651,6 +1689,146 @@ class _StatCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+class _Stat {
+  final String label;
+  final String value;
+  final String? note;
+  const _Stat(this.label, this.value, this.note);
+}
+
+/// Numbers side by side in one bordered strip; two per row on a phone.
+class _StatStrip extends StatelessWidget {
+  const _StatStrip({required this.stats, required this.isMob});
+
+  final List<_Stat> stats;
+  final bool isMob;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget cell(_Stat s) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(s.label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(s.value,
+                  style: theme.textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w700)),
+              if (s.note != null)
+                Text(s.note!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant)),
+            ],
+          ),
+        );
+    final divider = VerticalDivider(
+        width: 1, color: theme.colorScheme.outlineVariant);
+    Widget row(List<_Stat> items) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) divider,
+                Expanded(child: cell(items[i])),
+              ],
+            ],
+          ),
+        );
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: isMob
+          ? Column(
+              children: [
+                for (var i = 0; i < stats.length; i += 2) ...[
+                  if (i > 0)
+                    Divider(height: 1, color: theme.colorScheme.outlineVariant),
+                  row(stats.sublist(i, (i + 2).clamp(0, stats.length))),
+                ],
+              ],
+            )
+          : row(stats),
+    );
+  }
+}
+
+/// What someone should act on now, biggest first; each opens Reconciliation.
+class _NeedsAttention extends StatelessWidget {
+  const _NeedsAttention({required this.metrics});
+
+  final DashboardMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final items = <(String, String, int)>[
+      if (metrics.pendingGrnAgingMoreThan3 > 0)
+        ('Pending GRN older than 3 days', 'Post the GRN in SAP and upload it',
+            metrics.pendingGrnAgingMoreThan3),
+      if (metrics.quantityMismatchCases > 0)
+        ('Quantity mismatch', 'Gate quantity and GRN quantity differ',
+            metrics.quantityMismatchCases),
+      if (metrics.duplicateGrnCases > 0)
+        ('Duplicate GRN', 'The same GRN was posted more than once',
+            metrics.duplicateGrnCases),
+      if (metrics.pendingGrnCount > 0)
+        ('Pending GRN', 'Gate entries still waiting for a GRN',
+            metrics.pendingGrnCount),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text('Needs attention',
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+          ),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Text('Nothing waiting. Every GRN is posted and matched.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant)),
+            )
+          else
+            for (final (title, hint, count) in items)
+              ListTile(
+                title: Text(title),
+                subtitle: Text(hint),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('$count',
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.chevron_right, size: 20),
+                  ],
+                ),
+                onTap: () => context.go('/app/reconciliation'),
+              ),
+        ],
       ),
     );
   }

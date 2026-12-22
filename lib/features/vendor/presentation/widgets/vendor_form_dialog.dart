@@ -247,7 +247,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: dialogWidth, maxHeight: maxHeight),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
           child: Form(
             key: _formKey,
             onChanged: () {
@@ -260,7 +260,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
                 Row(
                   children: [
                     const RibbonAccentBar(height: 22),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         _isEdit ? 'Edit Vendor' : 'Add Vendor',
@@ -368,7 +368,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
                             ? null
                             : () => Navigator.of(context).maybePop(),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -376,7 +376,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
                         child: const Text('Cancel'),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: RibbonButton(
                         label: _isEdit ? 'Save Changes' : 'Add Vendor',
@@ -446,7 +446,7 @@ extension on _VendorFormDialogState {
         icon: const Icon(Icons.remove_circle_outline),
       );
       return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.only(bottom: 12),
         child: narrow
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -465,7 +465,7 @@ extension on _VendorFormDialogState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: po),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(child: material),
                   remove,
                 ],
@@ -474,7 +474,7 @@ extension on _VendorFormDialogState {
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: theme.colorScheme.outlineVariant),
@@ -497,7 +497,7 @@ extension on _VendorFormDialogState {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 10, right: 8),
+            padding: const EdgeInsets.only(top: 2, bottom: 12, right: 8),
             child: Text(
               'One row per PO and material. The gate entry form offers these '
               'when this vendor is chosen. Optional.',

@@ -118,26 +118,26 @@ class _ScanInPageState extends ConsumerState<ScanInPage> {
           padding: EdgeInsets.fromLTRB(mob ? 12 : 24, 12, mob ? 12 : 24, 32),
           children: [
             VistarCard(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Count sheet ${l.countSheetNo} · Inv ${l.invoiceNo}'
                       '${l.poNumber != null && l.materialCode != null ? ' · PO ${l.poNumber}' : ''}', style: muted),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Text('$done / $_pieces',
                           style: theme.textTheme.headlineSmall?.copyWith(
                               fontWeight: FontWeight.w900, color: left == 0 ? stockGreen : theme.colorScheme.primary)),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(left == 0 ? 'All pieces scanned' : '$left more to scan',
                             style: TextStyle(fontWeight: FontWeight.w700, color: left == 0 ? stockGreen : null)),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: LinearProgressIndicator(value: _pieces == 0 ? 0 : done / _pieces, minHeight: 8),
@@ -149,9 +149,9 @@ class _ScanInPageState extends ConsumerState<ScanInPage> {
             if (left > 0) LabelScanner(onLabel: _onLabel),
             if (_message != null)
               Padding(
-                padding: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.only(top: 12),
                 child: Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: (_messageOk ? stockGreen : theme.colorScheme.error).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
@@ -166,7 +166,7 @@ class _ScanInPageState extends ConsumerState<ScanInPage> {
               ),
             const SizedBox(height: 16),
             Text('Scanned labels ($done)', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             if (_loading)
               const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
             else if (_labels.isEmpty)
@@ -174,7 +174,7 @@ class _ScanInPageState extends ConsumerState<ScanInPage> {
             else
               for (final s in _labels)
                 Card(
-                  margin: const EdgeInsets.only(bottom: 6),
+                  margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
                     dense: true,
                     leading: Icon(s.inStock ? Icons.inventory_2_outlined : Icons.outbox_outlined,

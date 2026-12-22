@@ -238,13 +238,24 @@ class AppTheme {
     final surface = colorScheme.surface;
 
     return base.copyWith(
+      // 48 px touch targets everywhere (web and desktop default to smaller).
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      // A short fade between screens instead of the platform slide/zoom.
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: _QuickFadeTransitions(),
+        TargetPlatform.iOS: _QuickFadeTransitions(),
+        TargetPlatform.windows: _QuickFadeTransitions(),
+        TargetPlatform.macOS: _QuickFadeTransitions(),
+        TargetPlatform.linux: _QuickFadeTransitions(),
+        TargetPlatform.fuchsia: _QuickFadeTransitions(),
+      }),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: scaffoldBg,
       canvasColor: surface,
       dividerColor: colorScheme.outlineVariant,
       textTheme: textTheme,
       primaryTextTheme: textTheme,
-      iconTheme: IconThemeData(color: colorScheme.onSurface, size: 22),
+      iconTheme: IconThemeData(color: colorScheme.onSurface, size: 24),
       appBarTheme: AppBarTheme(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
@@ -319,7 +330,7 @@ class AppTheme {
             ? VistarTokens.darkSurface
             : VistarTokens.lightSurface,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         hintStyle: GoogleFonts.manrope(
           color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
           fontSize: 14,
@@ -368,7 +379,7 @@ class AppTheme {
           disabledForegroundColor:
               colorScheme.onSurface.withValues(alpha: 0.38),
           padding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(VistarTokens.radiusSm),
           ),
@@ -384,7 +395,7 @@ class AppTheme {
           backgroundColor: VistarTokens.pink,
           foregroundColor: Colors.white,
           padding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(VistarTokens.radiusSm),
           ),
@@ -399,7 +410,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: colorScheme.onSurface,
           padding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(VistarTokens.radiusSm),
           ),
@@ -415,7 +426,7 @@ class AppTheme {
         style: TextButton.styleFrom(
           foregroundColor: VistarTokens.pink,
           padding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
@@ -492,7 +503,7 @@ class AppTheme {
         ),
         side: BorderSide(color: colorScheme.outlineVariant),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
       dividerTheme: DividerThemeData(
         color: colorScheme.outlineVariant,
@@ -559,6 +570,30 @@ class AppTheme {
         radius: const Radius.circular(8),
         thickness: WidgetStateProperty.all(6),
       ),
+    );
+  }
+}
+
+
+/// Screens fade in over the first half of the route animation (~150 ms of
+/// the usual 300 ms), with no slide. Back fades out the same way.
+class _QuickFadeTransitions extends PageTransitionsBuilder {
+  const _QuickFadeTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return FadeTransition(
+      opacity: CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0, 0.5, curve: Curves.easeOut),
+      ),
+      child: child,
     );
   }
 }

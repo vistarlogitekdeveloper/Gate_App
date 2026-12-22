@@ -101,7 +101,7 @@ class _DeletedGateEntriesPageState
         title: const Row(
           children: [
             RibbonAccentBar(height: 22),
-            SizedBox(width: 10),
+            SizedBox(width: 12),
             Flexible(child: Text('Deleted Entries')),
           ],
         ),
@@ -264,12 +264,12 @@ class _DeletedEntryCard extends StatelessWidget {
           // The count sheet the entry was saved on -- a number missing from
           // Count Sheets is found here.
           if ((entry.countSheetNo ?? '').isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Icon(Icons.fact_check_outlined,
                     size: 16, color: theme.colorScheme.primary),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Text(
                   'Count Sheet ${entry.countSheetNo}',
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -280,7 +280,7 @@ class _DeletedEntryCard extends StatelessWidget {
               ],
             ),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 16,
             runSpacing: 4,
@@ -294,10 +294,10 @@ class _DeletedEntryCard extends StatelessWidget {
                   text: '${entry.gateDirection} · ${_fmt(entry.gateTimestamp)}'),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: error.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(10),
@@ -422,7 +422,7 @@ class _DeletedEntryDetailsDialog extends StatelessWidget {
                 const SizedBox(height: 8),
                 for (final item in entry.items)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
                       [
                         if (item.poNumber != null) 'PO ${item.poNumber}',
@@ -482,7 +482,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -512,7 +512,7 @@ class _MessageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return VistarCard(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
         children: [
           Icon(icon, size: 40, color: color),

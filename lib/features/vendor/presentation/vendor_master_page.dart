@@ -276,7 +276,7 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
         title: const Row(
           children: [
             RibbonAccentBar(height: 22),
-            SizedBox(width: 10),
+            SizedBox(width: 12),
             Flexible(child: Text('Vendor Master')),
           ],
         ),
@@ -380,9 +380,9 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
               loading: () => const Column(
                 children: [
                   SkeletonLoader(width: double.infinity, height: 64),
-                  SizedBox(height: 10),
+                  SizedBox(height: 12),
                   SkeletonLoader(width: double.infinity, height: 64),
-                  SizedBox(height: 10),
+                  SizedBox(height: 12),
                   SkeletonLoader(width: double.infinity, height: 64),
                 ],
               ),
@@ -526,7 +526,7 @@ class _FilterBar extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: compact
             ? Column(
                 children: [
@@ -680,7 +680,7 @@ class _VendorCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
@@ -688,7 +688,7 @@ class _VendorCard extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -706,23 +706,23 @@ class _VendorCard extends StatelessWidget {
                 _StatusChip(active: vendor.isActive),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Icon(Icons.qr_code_2,
                     size: 16, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Text(
                   vendor.vendorCode,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 16),
                 _TypeChip(type: vendor.vendorType),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             InkWell(
               onTap: vendor.purchaseOrderCount > 0 ? onShowPos : null,
               child: Padding(
@@ -742,7 +742,7 @@ class _VendorCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'Updated: ${_formatDate(vendor.updatedAt ?? vendor.createdAt)}',
               style: theme.textTheme.bodySmall?.copyWith(
@@ -815,7 +815,7 @@ class _ImportPreviewDialog extends StatelessWidget {
     final hasErrors = s.errorCount > 0;
 
     Widget line(String label, int value, {Color? color}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
               Expanded(child: Text(label)),
@@ -886,7 +886,7 @@ class _ImportPreviewDialog extends StatelessWidget {
                   'before anything can be imported:',
                   style: TextStyle(color: error, fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 for (final e in s.errors)
                   Text('Row ${e.row}: ${e.message}',
                       style: theme.textTheme.bodySmall?.copyWith(color: error)),
@@ -925,7 +925,7 @@ class _TypeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = type == VendorType.purchase ? Colors.indigo : Colors.teal;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         border: Border.all(color: color.withValues(alpha: 0.3)),
@@ -952,7 +952,7 @@ class _StatusChip extends StatelessWidget {
     final color = active ? Colors.green : Colors.grey;
     final label = active ? 'Active' : 'Inactive';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         border: Border.all(color: color.withValues(alpha: 0.3)),
@@ -1026,7 +1026,7 @@ class _EmptyState extends ConsumerWidget {
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               subtitle,
               textAlign: TextAlign.center,
@@ -1055,7 +1055,7 @@ class _ErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(12),
@@ -1064,7 +1064,7 @@ class _ErrorBanner extends StatelessWidget {
         children: [
           Icon(Icons.error_outline,
               color: theme.colorScheme.onErrorContainer),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               message.replaceAll('Exception: ', ''),
@@ -1101,7 +1101,7 @@ class _DeleteVendorDialogState extends State<_DeleteVendorDialog> {
         children: [
           Icon(Icons.warning_amber_outlined,
               color: theme.colorScheme.error),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           const Expanded(child: Text('Delete Vendor')),
         ],
       ),

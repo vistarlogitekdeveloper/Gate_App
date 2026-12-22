@@ -231,7 +231,7 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
         title: const Row(
           children: [
             RibbonAccentBar(height: 22),
-            SizedBox(width: 10),
+            SizedBox(width: 12),
             Flexible(child: Text('Vehicle Tracking')),
           ],
         ),
@@ -383,7 +383,7 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
       ),
       const SizedBox(height: 12),
       _searchField('Search vehicle number…'),
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
       Wrap(
         spacing: 8,
         children: [
@@ -466,7 +466,7 @@ class _BoardCard extends StatelessWidget {
               children: [
                 Icon(trip == null ? Icons.local_shipping_outlined : Icons.local_shipping_outlined,
                     color: trip == null ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     v.vehicleNo,
@@ -475,7 +475,7 @@ class _BoardCard extends StatelessWidget {
                 ),
                 if (v.stale)
                   const Padding(
-                    padding: EdgeInsets.only(right: 6),
+                    padding: EdgeInsets.only(right: 8),
                     child: VttChip(label: 'Open > 24h', color: Color(0xFFD32F2F), icon: Icons.warning_amber_outlined),
                   ),
                 if (trip != null)
@@ -496,7 +496,7 @@ class _BoardCard extends StatelessWidget {
             const SizedBox(height: 12),
             if (trip != null) ...[
               VttProgressDots(total: checkpoints.length, done: done, status: v.status),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text.rich(TextSpan(children: [
                 TextSpan(text: 'Last: ', style: muted),
                 TextSpan(
@@ -585,7 +585,7 @@ class _TripCard extends StatelessWidget {
                 ),
                 if (revised > 0)
                   const Padding(
-                    padding: EdgeInsets.only(right: 6),
+                    padding: EdgeInsets.only(right: 8),
                     child: VttChip(label: 'Revised', color: vttRevisedColor, icon: Icons.edit_calendar_outlined),
                   ),
                 VttChip(label: vttTripStatusLabel(t.status), color: vttTripStatusColor(t.status)),

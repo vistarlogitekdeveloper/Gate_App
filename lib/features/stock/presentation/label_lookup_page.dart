@@ -56,9 +56,9 @@ class _LabelLookupPageState extends ConsumerState<LabelLookupPage> {
             const SizedBox(height: 8),
             for (final s in h)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: VistarCard(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -69,7 +69,7 @@ class _LabelLookupPageState extends ConsumerState<LabelLookupPage> {
                         Text(s.inStock ? 'In stock' : 'Dispatched',
                             style: TextStyle(fontWeight: FontWeight.w800, color: s.inStock ? stockGreen : stockBlue)),
                       ]),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text('Came in: count sheet ${s.countSheetNo} · Inv ${s.invoiceNo}'
                           '${s.vendorName == null ? '' : ' · ${s.vendorName}'}'),
                       Text([
@@ -78,7 +78,7 @@ class _LabelLookupPageState extends ConsumerState<LabelLookupPage> {
                         if (s.scannedBy != null) 'by ${s.scannedBy}',
                       ].join(' · '), style: muted),
                       if (!s.inStock) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text('Went out: ${s.outGateEntryNo ?? 'Gate Out entry'}'
                             '${s.dcNo == null ? '' : ' · DC ${s.dcNo}'}${s.partyName == null ? '' : ' · ${s.partyName}'}'),
                         Text([

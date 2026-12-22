@@ -25,7 +25,7 @@ class NoAccessPage extends StatelessWidget {
               Icon(Icons.lock_outline, size: 48, color: theme.colorScheme.onSurfaceVariant),
               const SizedBox(height: 12),
               Text('No screens for your role', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 'Your role has no screens in the Gate app at the moment. '
                 'Ask your admin to give it access (Roles & access).',

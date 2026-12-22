@@ -124,7 +124,7 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
   }
 
   Widget _kv(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -202,7 +202,7 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
             prefix: t.isOpen ? 'So far ' : 'Total trip time ',
           ),
           if (t.closeReason != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text('${t.status == 'cancelled' ? 'Cancelled' : 'Closed'} by ${t.closedBy ?? 'admin'}: ${t.closeReason}',
                 style: muted),
           ],
@@ -242,7 +242,7 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
           const SizedBox(width: 8),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 18),
+              padding: const EdgeInsets.only(bottom: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -272,7 +272,7 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
                           style: TextStyle(color: timeColor, fontWeight: FontWeight.w700),
                         ),
                         if (e.revised) ...[
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           const VttChip(label: 'Revised', color: vttRevisedColor),
                         ],
                       ],

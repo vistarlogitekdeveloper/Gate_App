@@ -92,7 +92,7 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
                           ].join(' · '),
                           style: muted,
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         StockTotalsRow(received: s.received, dispatched: s.dispatched, balance: s.balance),
                       ],
                     ),

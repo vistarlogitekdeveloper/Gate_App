@@ -16,6 +16,7 @@ import 'stock_sheet_page.dart';
 import 'stock_reports_page.dart';
 import 'label_lookup_page.dart';
 import 'stock_widgets.dart';
+import '../../../core/ui/widgets/card_columns.dart';
 
 /// Stock: count sheets with what was received, dispatched and is left. Tick
 /// lines (from one or several count sheets) and Dispatch them on one vehicle.
@@ -219,7 +220,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 10), Flexible(child: Text('Stock'))]),
+        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 12), Flexible(child: Text('Stock'))]),
         actions: [
           if (settings?.canManage ?? false)
             PopupMenuButton<String>(
@@ -307,7 +308,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                           isDense: true,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Wrap(spacing: 8, children: [
                         ChoiceChip(
                           label: const Text('With stock left'),
@@ -353,10 +354,9 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                         )
                       else ...[
                         if (_loading) const LinearProgressIndicator(minHeight: 2),
-                        for (final s in _sheets)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _SheetCard(
+                        CardColumns(children: [
+                          for (final s in _sheets)
+                            _SheetCard(
                               sheet: s,
                               canDispatch: canDispatch,
                               tracking: tracking,
@@ -364,7 +364,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                               onToggle: (l, on) => setState(() => on ? _picked[l.key] = l : _picked.remove(l.key)),
                               onOpen: () => _openSheet(s.countSheetNo),
                             ),
-                          ),
+                        ]),
                         if (_page < _pages)
                           Center(
                             child: TextButton.icon(
@@ -404,7 +404,7 @@ class _SheetCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final s = sheet;
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -436,7 +436,7 @@ class _SheetCard extends StatelessWidget {
             ].join(' · '),
             style: muted,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           StockTotalsRow(received: s.received, dispatched: s.dispatched, balance: s.balance),
           const Divider(height: 18),
           for (final l in s.lines)

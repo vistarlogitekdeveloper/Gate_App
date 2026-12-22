@@ -542,7 +542,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                 .labelMedium
                 ?.copyWith(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(value.isEmpty ? 'N/A' : value),
         ],
       ),
@@ -583,7 +583,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                 .labelMedium
                 ?.copyWith(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(value),
         ],
       ),
@@ -881,7 +881,7 @@ class _ComparisonTable extends StatelessWidget {
     Widget cell(String text, {bool differs = false, bool empty = false}) {
       final display = empty ? '—' : text;
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
         child: Text(
           display,
           style: TextStyle(
@@ -920,17 +920,17 @@ class _ComparisonTable extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                      vertical: 10, horizontal: 12),
+                      vertical: 12, horizontal: 12),
                   child: Text('Field', style: headerStyle),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                      vertical: 10, horizontal: 12),
+                      vertical: 12, horizontal: 12),
                   child: Text('Gate Entry', style: headerStyle),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                      vertical: 10, horizontal: 12),
+                      vertical: 12, horizontal: 12),
                   child: Text('SAP GRN', style: headerStyle),
                 ),
               ],
@@ -956,7 +956,7 @@ class _ComparisonTable extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                        vertical: 10, horizontal: 12),
+                        vertical: 12, horizontal: 12),
                     child: Text(
                       rows[i].label,
                       style: const TextStyle(fontWeight: FontWeight.w600),
@@ -1064,7 +1064,7 @@ class _DuplicateGrnList extends StatelessWidget {
                       children: [
                         const Icon(Icons.copy_all,
                             size: 16, color: Colors.deepOrange),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Text(
                           grn,
                           style: const TextStyle(
@@ -1120,7 +1120,7 @@ class _GateEntryItemsTable extends StatelessWidget {
                     'Line ${i + 1}',
                     style: headerStyle,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     items[i].materialCode.isEmpty
                         ? '—'
@@ -1142,11 +1142,11 @@ class _GateEntryItemsTable extends StatelessWidget {
     }
 
     Widget headerCell(String text) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
           child: Text(text, style: headerStyle),
         );
     Widget bodyCell(String text, {bool bold = false}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
           child: Text(
             text.isEmpty ? '—' : text,
             style: TextStyle(

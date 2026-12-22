@@ -37,7 +37,7 @@ class RouteLoaderOverlay extends StatelessWidget {
                     children: [
                       const SOrbitLoader.small(),
                       if (label != null) ...[
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         Text(
                           label!,
                           style: Theme.of(context)

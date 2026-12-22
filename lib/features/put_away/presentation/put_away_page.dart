@@ -15,6 +15,7 @@ import '../data/put_away_repository.dart';
 import '../domain/put_away_models.dart';
 import 'put_away_sheet_page.dart';
 import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/card_columns.dart';
 
 final putAwayTime = AppDates.short;
 const putAwayGreen = Color(0xFF2E7D32);
@@ -171,7 +172,7 @@ class _PutAwayScreenState extends ConsumerState<PutAwayScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 10), Flexible(child: Text('Put Away'))]),
+        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 12), Flexible(child: Text('Put Away'))]),
         actions: [
           if (s?.canManage ?? false)
             IconButton(tooltip: 'Where locations come from', onPressed: _editQrdCode, icon: const Icon(Icons.tune_outlined)),
@@ -215,7 +216,7 @@ class _PutAwayScreenState extends ConsumerState<PutAwayScreen> {
                 isDense: true,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
               for (final (v, label) in const [('open', 'To put away'), ('done', 'Done'), ('all', 'All')])
                 ChoiceChip(
@@ -254,11 +255,10 @@ class _PutAwayScreenState extends ConsumerState<PutAwayScreen> {
               )
             else ...[
               if (_loading) const LinearProgressIndicator(minHeight: 2),
-              for (final sh in _sheets)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _SheetCard(sheet: sh, onTap: () => _openSheet(sh.countSheetNo)),
-                ),
+              CardColumns(children: [
+                for (final sh in _sheets)
+                  _SheetCard(sheet: sh, onTap: () => _openSheet(sh.countSheetNo)),
+              ]),
               if (_page < _pages)
                 Center(
                   child: TextButton.icon(
@@ -286,7 +286,7 @@ class _SheetCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final s = sheet;
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
@@ -308,7 +308,7 @@ class _SheetCard extends StatelessWidget {
             ].join(' · '),
             style: muted,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           PutAwayTotals(qty: s.qty, putAway: s.putAway, balance: s.balance),
           if (s.notAccepted > 0)
             Padding(
@@ -336,7 +336,7 @@ class PutAwayTotals extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     Widget cell(String label, double v, Color c) => Padding(
-          padding: const EdgeInsets.only(right: 14),
+          padding: const EdgeInsets.only(right: 16),
           child: Text.rich(TextSpan(children: [
             TextSpan(text: '$label ', style: TextStyle(color: muted, fontSize: dense ? 12 : 13)),
             TextSpan(text: qtyLabel(v), style: TextStyle(color: c, fontWeight: FontWeight.w800, fontSize: dense ? 13 : 15)),

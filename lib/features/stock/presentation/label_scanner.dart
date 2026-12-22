@@ -161,7 +161,7 @@ class _LabelScannerState extends State<LabelScanner> {
             icon: const Icon(Icons.qr_code_scanner_outlined),
             label: const Text('Scan with camera'),
           ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         TextField(
           controller: _box,
           focusNode: _focus,
