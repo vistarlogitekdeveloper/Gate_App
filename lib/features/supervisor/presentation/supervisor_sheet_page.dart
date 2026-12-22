@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
+import '../../../core/auth/permissions.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../../stock/domain/stock_models.dart' show qtyLabel;
@@ -159,9 +157,7 @@ class _SupervisorSheetPageState extends ConsumerState<SupervisorSheetPage> {
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    final canAct = role == UserRole.supervisor || role == UserRole.admin;
+    final canAct = ref.watch(permissionsProvider).can('supervisor.act');
     final s = _sheet;
     final mob = isMobile(context);
     return Scaffold(

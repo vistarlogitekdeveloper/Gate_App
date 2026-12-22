@@ -5,9 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
+import '../../../core/auth/permissions.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/ribbon.dart';
 import '../../../core/ui/widgets/section_header.dart';
@@ -23,12 +21,6 @@ final _time = DateFormat('hh:mm a');
 final _dateTime = DateFormat('dd MMM, hh:mm a');
 String _fmt(DateTime? at) => at == null ? '—' : _dateTime.format(at);
 
-/// Who may make the gate entry of a waiting vehicle or remove it (the server
-/// allows the same roles).
-bool _canAct(UserRole? role) =>
-    role == UserRole.gateSecurity ||
-    role == UserRole.warehouseExecutive ||
-    role == UserRole.admin;
 
 /// Vehicles that reported outside the gate (QR code form) and are waiting for
 /// their gate entry, and the history of those that went in, were removed or
@@ -224,9 +216,8 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
   @override
   Widget build(BuildContext context) {
     final mob = isMobile(context);
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    final canAct = _canAct(role);
+    // Roles & access (the server checks the same).
+    final perms = ref.watch(permissionsProvider);
     final theme = Theme.of(context);
     final list = _onHistory ? _history : _waiting;
 
@@ -242,7 +233,7 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
           ],
         ),
         actions: [
-          if (role == UserRole.admin)
+          if (perms.can('vehicle_reports.link'))
             mob
                 ? IconButton(
                     tooltip: 'Reporting QR code',
@@ -338,8 +329,8 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
                   child: r.isWaiting
                       ? _WaitingCard(
                           report: r,
-                          onGateEntry: canAct ? () => _makeGateEntry(r) : null,
-                          onRemove: canAct ? () => _remove(r) : null,
+                          onGateEntry: perms.can('gate_entry.create') ? () => _makeGateEntry(r) : null,
+                          onRemove: perms.can('vehicle_reports.remove') ? () => _remove(r) : null,
                         )
                       : _HistoryCard(report: r),
                 ),

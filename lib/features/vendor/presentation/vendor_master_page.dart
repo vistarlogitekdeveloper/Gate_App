@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
 import '../../gate_entry/presentation/widgets/search_picker_dialog.dart';
 import '../data/vendor_repository_impl.dart';
@@ -139,10 +139,9 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
     }
   }
 
-  bool get _isAdmin {
-    final session = ref.read(sessionControllerProvider);
-    return session is Authenticated && session.role == UserRole.admin;
-  }
+  // Roles & access (the server checks the same).
+  bool get _isAdmin => ref.read(permissionsProvider).can('vendor_master.import');
+  bool get _canEdit => ref.read(permissionsProvider).can('vendor_master.edit');
 
   void _showError(Object e) {
     if (!mounted) return;
@@ -303,7 +302,7 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
           const SizedBox(width: 8),
         ],
       ),
-      floatingActionButton: mob
+      floatingActionButton: mob && _canEdit
           ? FloatingActionButton.extended(
               onPressed: _openCreate,
               icon: const Icon(Icons.add),
@@ -358,11 +357,12 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
                           ),
                           const SizedBox(width: 12),
                         ],
-                        RibbonButton(
-                          label: 'Add Vendor',
-                          icon: Icons.add_circle_outline,
-                          onPressed: _openCreate,
-                        ),
+                        if (_canEdit)
+                          RibbonButton(
+                            label: 'Add Vendor',
+                            icon: Icons.add_circle_outline,
+                            onPressed: _openCreate,
+                          ),
                       ],
                     ),
             ),
@@ -411,16 +411,16 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
                           final v = result.vendors[index];
                           return _VendorCard(
                             vendor: v,
-                            onEdit: () => _openEdit(v),
-                            onDelete: () => _confirmDelete(v),
+                            onEdit: _canEdit ? () => _openEdit(v) : null,
+                            onDelete: _canEdit ? () => _confirmDelete(v) : null,
                             onShowPos: () => _showVendorPos(v),
                           );
                         },
                       )
                     : _VendorTable(
                         vendors: result.vendors,
-                        onEdit: _openEdit,
-                        onDelete: _confirmDelete,
+                        onEdit: _canEdit ? _openEdit : null,
+                        onDelete: _canEdit ? _confirmDelete : null,
                         onShowPos: _showVendorPos,
                       );
               },
@@ -561,8 +561,8 @@ _StatusFilter _statusFilterFromBool(bool? v) {
 
 class _VendorTable extends StatelessWidget {
   final List<Vendor> vendors;
-  final void Function(Vendor vendor) onEdit;
-  final void Function(Vendor vendor) onDelete;
+  final void Function(Vendor vendor)? onEdit;
+  final void Function(Vendor vendor)? onDelete;
   final void Function(Vendor vendor) onShowPos;
 
   const _VendorTable({
@@ -642,13 +642,13 @@ class _VendorTable extends StatelessWidget {
                     IconButton(
                       tooltip: 'Edit',
                       icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => onEdit(v),
+                      onPressed: onEdit == null ? null : () => onEdit!(v),
                     ),
                     IconButton(
                       tooltip: 'Delete',
                       icon: const Icon(Icons.delete_outline,
                           color: Colors.redAccent),
-                      onPressed: () => onDelete(v),
+                      onPressed: onDelete == null ? null : () => onDelete!(v),
                     ),
                   ],
                 )),
@@ -665,8 +665,8 @@ class _VendorTable extends StatelessWidget {
 
 class _VendorCard extends StatelessWidget {
   final Vendor vendor;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
   final VoidCallback onShowPos;
 
   const _VendorCard({

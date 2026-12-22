@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
+import '../../../core/auth/permissions.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../data/vtt_repository.dart';
@@ -139,14 +137,13 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
   @override
   Widget build(BuildContext context) {
     final mob = isMobile(context);
-    final session = ref.watch(sessionControllerProvider);
-    final isAdmin = session is Authenticated && session.role == UserRole.admin;
+    final canCloseTrip = ref.watch(permissionsProvider).can('vehicle_tracking.close_trip');
     final t = _trip;
     return Scaffold(
       appBar: AppBar(
         title: Text(t == null ? 'Trip' : 'Trip: ${t.vehicleNo}'),
         actions: [
-          if (t != null && t.isOpen && isAdmin)
+          if (t != null && t.isOpen && canCloseTrip)
             PopupMenuButton<String>(
               enabled: !_busy,
               onSelected: _close,

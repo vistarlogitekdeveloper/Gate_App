@@ -15,8 +15,10 @@ import '../../features/reconciliation/presentation/reco_page.dart';
 import '../../features/reports/presentation/reports_page.dart';
 import '../../features/vendor/presentation/vendor_master_page.dart';
 import '../../features/admin_users/presentation/users_page.dart';
+import '../../features/admin_roles/presentation/roles_page.dart';
+import '../ui/widgets/no_access_page.dart';
 import '../auth/session_controller.dart';
-import '../auth/user_role.dart';
+import '../auth/permissions.dart';
 import '../auth/session_state.dart';
 import '../telemetry/telemetry.dart';
 import '../ui/widgets/app_scaffold.dart';
@@ -61,48 +63,37 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       final goingToLogin = state.matchedLocation == '/login';
       final authed = session is Authenticated;
-      final role = session is Authenticated ? session.role : null;
+      // Screens follow Roles & access (permissions.dart). The server
+      // refuses what a role may not do anyway; this keeps people out of
+      // screens that would only show errors.
+      final perms = ref.read(permissionsProvider);
+      final loc = state.matchedLocation;
 
       if (!authed && !goingToLogin) return '/login';
-      // Supervisor and Put away have one screen of their own (plus vehicle
-      // tracking for the supervisor); everything else sends them home.
-      final home = homeFor(role);
+      final home = homeFor(perms);
       if (authed && goingToLogin) return home;
-      if (role == UserRole.supervisor &&
-          !state.matchedLocation.startsWith('/app/supervisor') &&
-          !state.matchedLocation.startsWith('/app/trips')) {
-        return home;
+      if (!authed) return null;
+      if (loc == '/app/no-access') return home == loc ? null : home;
+      // Without the main screens (Supervisor and Put Away by default): only
+      // their own; everything else sends them home.
+      if (!perms.can('screens.gate')) {
+        final own = (loc.startsWith('/app/supervisor') && perms.can('screens.supervisor')) ||
+            (loc.startsWith('/app/put-away') && perms.can('screens.put_away')) ||
+            (loc.startsWith('/app/trips') && perms.can('vehicle_tracking.view'));
+        return own ? null : home;
       }
-      if (role == UserRole.putAway && !state.matchedLocation.startsWith('/app/put-away')) {
-        return home;
-      }
-      // Admin only, besides those two roles.
-      if ((state.matchedLocation.startsWith('/app/supervisor') ||
-              state.matchedLocation.startsWith('/app/put-away')) &&
-          role != UserRole.admin &&
-          role != UserRole.supervisor &&
-          role != UserRole.putAway) {
-        return '/app/dashboard';
-      }
-      if (role == UserRole.gateSecurity &&
-          (state.matchedLocation == '/app/reconciliation' ||
-              state.matchedLocation == '/app/reports')) {
-        return '/app/dashboard';
-      }
-      // Vendor master is admin/manager only.
-      if (state.matchedLocation == '/app/vendor-master' &&
-          !role.isAdminOrWarehouseManager) {
-        return '/app/dashboard';
-      }
-      // Deleted gate entries are admin only (the API refuses everyone else).
-      if (state.matchedLocation == '/app/deleted-gate-entries' &&
-          role != UserRole.admin) {
-        return '/app/dashboard';
-      }
-      // Users (logins, new passwords) are admin only, as is the API.
-      if (state.matchedLocation == '/app/users' && role != UserRole.admin) {
-        return '/app/dashboard';
-      }
+      final allowed = switch (loc) {
+        _ when loc.startsWith('/app/supervisor') => perms.can('screens.supervisor'),
+        _ when loc.startsWith('/app/put-away') => perms.can('screens.put_away'),
+        '/app/reconciliation' => perms.can('screens.reconciliation'),
+        '/app/reports' => perms.can('screens.reports'),
+        '/app/vendor-master' => perms.can('vendor_master.view'),
+        '/app/deleted-gate-entries' => perms.can('gate_entry.deleted_view'),
+        '/app/users' => perms.can('admin.users'),
+        '/app/roles' => perms.can('admin.roles'),
+        _ => true,
+      };
+      if (!allowed) return '/app/dashboard';
 
       return null;
     },
@@ -157,6 +148,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                   break;
                 case 12:
                   context.go('/app/users');
+                  break;
+                case 13:
+                  context.go('/app/roles');
                   break;
               }
             },
@@ -219,6 +213,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/app/users',
             builder: (context, state) => const UsersPage(),
           ),
+          GoRoute(
+            path: '/app/roles',
+            builder: (context, state) => const RolesPage(),
+          ),
+          // Someone whose role has no screen at all.
+          GoRoute(
+            path: '/app/no-access',
+            builder: (context, state) => const NoAccessPage(),
+          ),
         ],
       ),
     ],
@@ -238,15 +241,19 @@ int _indexFromLocation(String location) {
   if (location.startsWith('/app/supervisor')) return 10;
   if (location.startsWith('/app/put-away')) return 11;
   if (location.startsWith('/app/users')) return 12;
+  if (location.startsWith('/app/roles')) return 13;
   return 0;
 }
 
-/// Where a role lands after sign-in.
-String homeFor(UserRole? role) => switch (role) {
-      UserRole.supervisor => '/app/supervisor',
-      UserRole.putAway => '/app/put-away',
-      _ => '/app/dashboard',
-    };
+/// Where a person lands after sign-in: the dashboard, or their own screen
+/// when their role has no main screens (Supervisor, Put Away by default).
+String homeFor(Permissions perms) {
+  if (perms.can('screens.gate')) return '/app/dashboard';
+  if (perms.can('screens.supervisor')) return '/app/supervisor';
+  if (perms.can('screens.put_away')) return '/app/put-away';
+  if (perms.can('vehicle_tracking.view')) return '/app/trips';
+  return '/app/no-access';
+}
 
 /// Forces router refresh when session changes
 class _RouterRefresh extends ChangeNotifier {
@@ -254,6 +261,16 @@ class _RouterRefresh extends ChangeNotifier {
     ref.listen<SessionState>(
       sessionControllerProvider,
       (_, __) => notifyListeners(),
+    );
+    // An admin's change to this person's role moves them off a screen
+    // they no longer have.
+    ref.listen<Permissions>(
+      permissionsProvider,
+      (before, now) {
+        if (before?.keys.length != now.keys.length || !(before?.keys.containsAll(now.keys) ?? false)) {
+          notifyListeners();
+        }
+      },
     );
   }
   final Ref ref;

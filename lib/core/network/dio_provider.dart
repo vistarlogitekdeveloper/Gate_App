@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/env.dart';
+import '../auth/permissions.dart';
 import '../auth/session_controller.dart';
 import '../auth/session_state.dart';
 import '../telemetry/telemetry.dart';
@@ -72,6 +73,18 @@ final dioProvider = Provider<Dio>((ref) {
 
       if (isAuthError) {
         await ref.read(sessionControllerProvider.notifier).invalidateSession();
+      }
+
+      // Refused by Roles & access: the admin changed this person's role
+      // since the app last asked. Fetch the list again so menus and buttons
+      // catch up now (otherwise within 5 minutes).
+      if (status == 403) {
+        final body = e.response?.data;
+        final error = body is Map ? body['error'] : null;
+        final details = error is Map ? error['details'] : null;
+        if (details is Map && details['code'] == 'NO_PERMISSION') {
+          ref.invalidate(serverPermissionsProvider);
+        }
       }
 
       return handler.next(e);

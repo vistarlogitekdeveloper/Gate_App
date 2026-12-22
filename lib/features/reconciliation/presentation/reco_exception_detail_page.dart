@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ui/widgets/loading_overlay.dart';
 import '../../../core/ui/widgets/section_header.dart';
 import '../../../core/ui/widgets/skeleton_loader.dart';
@@ -78,10 +79,7 @@ class _RecoExceptionDetailSecurityView extends ConsumerWidget {
   }
 
   Widget _buildContent(BuildContext context, WidgetRef ref, RecoException exc) {
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    final canResolve =
-        role.isAdminOrWarehouseManager;
+    final canResolve = ref.watch(permissionsProvider).can('reconciliation.resolve');
 
     final createdAt =
         DateFormat('MMM dd, yyyy - hh:mm a').format(exc.createdAt.toLocal());

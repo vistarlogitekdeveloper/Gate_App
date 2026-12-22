@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/session_controller.dart';
 import '../../auth/session_state.dart';
-import '../../auth/user_role.dart';
+import '../../auth/permissions.dart';
 import '../../../features/vehicle_tracking/data/vtt_repository.dart';
 import '../../../features/stock/data/stock_repository.dart';
 import '../responsive.dart';
@@ -30,23 +30,32 @@ class AppScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    final showReconciliation = role != UserRole.gateSecurity;
-    final showReports = role != UserRole.gateSecurity;
-    final showVendorMaster = role.isAdminOrWarehouseManager;
-    final showDeletedEntries = role == UserRole.admin;
+    // The menu follows Roles & access (permissions.dart); the defaults are
+    // the menus each role had before.
+    final perms = ref.watch(permissionsProvider);
+    final showReconciliation = perms.can('screens.reconciliation');
+    final showReports = perms.can('screens.reports');
+    final showVendorMaster = perms.can('vendor_master.view');
+    final showDeletedEntries = perms.can('gate_entry.deleted_view');
+    final showUsers = perms.can('admin.users');
+    final showRoles = perms.can('admin.roles');
     // Vehicle tracking (8): once the organisation's admin has switched it on.
-    // On the desktop sidebar the admin always sees it (to set it up).
-    final trackingOn = ref.watch(vttSettingsProvider).valueOrNull?.enabled ?? false;
+    // On the desktop sidebar whoever sets it up always sees it.
+    final trackingOn = (ref.watch(vttSettingsProvider).valueOrNull?.enabled ?? false) &&
+        perms.can('vehicle_tracking.view');
     // Stock (9): likewise, once switched on.
-    final stockOn = ref.watch(stockSettingsProvider).valueOrNull?.enabled ?? false;
-    // Supervisor (10) and Put away (11) see only their own screen; the
-    // supervisor also Vehicle Tracking when it is on.
-    final limited = role == UserRole.supervisor
-        ? <int>[10, if (trackingOn) 8]
-        : role == UserRole.putAway
-            ? const <int>[11]
-            : null;
+    final stockOn = (ref.watch(stockSettingsProvider).valueOrNull?.enabled ?? false) &&
+        perms.can('stock.view');
+    // Without the main screens (Supervisor and Put Away by default) a person
+    // sees only their own: Dock & Check (10), Put Away (11), and Vehicle
+    // Tracking when it is on.
+    final limited = perms.can('screens.gate')
+        ? null
+        : <int>[
+            if (perms.can('screens.supervisor')) 10,
+            if (perms.can('screens.put_away')) 11,
+            if (trackingOn) 8,
+          ];
     // At Gate (7) sits next to Gate Entry: vehicles waiting outside.
     final visibleIndexes = limited ??
         <int>[
@@ -62,9 +71,12 @@ class AppScaffold extends ConsumerWidget {
         ];
     // Count Sheets (6) is a sidebar item only; on the bottom bar it belongs
     // to Gate Entry, where its button lives.
-    final navigationIndex = visibleIndexes
-        .indexOf(selectedIndex == 6 ? 1 : selectedIndex)
-        .clamp(0, visibleIndexes.length - 1);
+    // (No screens at all: an admin took them all away -- the page says so.)
+    final navigationIndex = visibleIndexes.isEmpty
+        ? 0
+        : visibleIndexes
+            .indexOf(selectedIndex == 6 ? 1 : selectedIndex)
+            .clamp(0, visibleIndexes.length - 1);
 
     final device = deviceClass(context);
     final desktop = device == DeviceClass.desktop || device == DeviceClass.wide;
@@ -82,9 +94,12 @@ class AppScaffold extends ConsumerWidget {
                   showReports: showReports,
                   showVendorMaster: showVendorMaster,
                   showDeletedEntries: showDeletedEntries,
-                  showTracking: trackingOn || role == UserRole.admin,
-                  showStock: stockOn || role == UserRole.admin,
-                  showWarehouseSteps: role == UserRole.admin,
+                  showTracking: trackingOn || perms.can('vehicle_tracking.setup'),
+                  showStock: stockOn || perms.can('stock.settings'),
+                  showSupervisor: perms.can('screens.supervisor'),
+                  showPutAway: perms.can('screens.put_away'),
+                  showUsers: showUsers,
+                  showRoles: showRoles,
                   only: limited,
                   authed: session is Authenticated ? session : null,
                 ),
@@ -284,7 +299,10 @@ class _DesktopSidebar extends StatelessWidget {
   final bool showDeletedEntries;
   final bool showTracking;
   final bool showStock;
-  final bool showWarehouseSteps;
+  final bool showSupervisor;
+  final bool showPutAway;
+  final bool showUsers;
+  final bool showRoles;
   final List<int>? only;
   final Authenticated? authed;
 
@@ -297,7 +315,10 @@ class _DesktopSidebar extends StatelessWidget {
     required this.showDeletedEntries,
     required this.showTracking,
     required this.showStock,
-    required this.showWarehouseSteps,
+    required this.showSupervisor,
+    required this.showPutAway,
+    required this.showUsers,
+    required this.showRoles,
     required this.only,
     required this.authed,
   });
@@ -432,7 +453,8 @@ class _DesktopSidebar extends StatelessWidget {
                   isSelected: selectedIndex == 6,
                   onTap: () => onSelect(6),
                 ),
-                if (showWarehouseSteps) ...[_item(10), _item(11)],
+                if (showSupervisor) _item(10),
+                if (showPutAway) _item(11),
                 if (showReconciliation) ...[
                   const SizedBox(height: 22),
                   const _SectionLabel(label: 'RECONCILIATION'),
@@ -455,9 +477,11 @@ class _DesktopSidebar extends StatelessWidget {
                     onTap: () => onSelect(3),
                   ),
                 ],
-                if (showVendorMaster) ...[
+                if (showVendorMaster || showDeletedEntries || showUsers || showRoles) ...[
                   const SizedBox(height: 22),
                   const _SectionLabel(label: 'ADMIN'),
+                ],
+                if (showVendorMaster) ...[
                   _SidebarItem(
                     icon: Icons.store_outlined,
                     activeIcon: Icons.store_rounded,
@@ -466,11 +490,7 @@ class _DesktopSidebar extends StatelessWidget {
                     onTap: () => onSelect(4),
                   ),
                 ],
-                if (showDeletedEntries) ...[
-                  if (!showVendorMaster) ...[
-                    const SizedBox(height: 22),
-                    const _SectionLabel(label: 'ADMIN'),
-                  ],
+                if (showDeletedEntries)
                   _SidebarItem(
                     icon: Icons.delete_sweep_outlined,
                     activeIcon: Icons.delete_sweep_rounded,
@@ -478,7 +498,7 @@ class _DesktopSidebar extends StatelessWidget {
                     isSelected: selectedIndex == 5,
                     onTap: () => onSelect(5),
                   ),
-                  // Users (12): admin only, like Deleted Entries.
+                if (showUsers)
                   _SidebarItem(
                     icon: Icons.manage_accounts_outlined,
                     activeIcon: Icons.manage_accounts_rounded,
@@ -486,7 +506,15 @@ class _DesktopSidebar extends StatelessWidget {
                     isSelected: selectedIndex == 12,
                     onTap: () => onSelect(12),
                   ),
-                ],
+                // Roles & access (13): what each role may do.
+                if (showRoles)
+                  _SidebarItem(
+                    icon: Icons.admin_panel_settings_outlined,
+                    activeIcon: Icons.admin_panel_settings_rounded,
+                    label: 'Roles & access',
+                    isSelected: selectedIndex == 13,
+                    onTap: () => onSelect(13),
+                  ),
               ],
             ),
           ),

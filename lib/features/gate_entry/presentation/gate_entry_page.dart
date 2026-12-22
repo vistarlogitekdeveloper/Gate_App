@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
 import '../../../core/auth/user_role.dart';
@@ -279,8 +280,9 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
     // single reason an admin needs to reach this form, and without it they
     // would gain a create button they never had. The create route already
     // authorises admin server-side; the button was simply never shown.
-    final canCreate = role == UserRole.gateSecurity ||
-        (Env.enableBackdatedGateEntry && role == UserRole.admin);
+    final perms = ref.watch(permissionsProvider);
+    final canCreate = perms.can('gate_entry.create') &&
+        (role != UserRole.admin || Env.enableBackdatedGateEntry);
     final isMob = isMobile(context);
     final isTab = isTablet(context);
     final filtered = _applyFilters(state.entries);
@@ -314,7 +316,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                     ),
             ),
           // KB: a delivery challan from QR Dispatch -- scan it, open its Gate Out entry.
-          if (canScanDc(role))
+          if (canScanDc(perms))
             isMob
                 ? IconButton(
                     tooltip: 'Scan DC',
@@ -784,8 +786,6 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
   // ─── Mobile List ──────────────────────────────────────────────────────────
 
   Widget _buildMobileList(List<GateEntry> entries) {
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
 
     return ListView.builder(
       shrinkWrap: true,
@@ -796,7 +796,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
         final entry = entries[index];
         return _MobileEntryCard(
           entry: entry,
-          role: role,
+          perms: ref.watch(permissionsProvider),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => GateEntryDetailPage(entryId: entry.id),
@@ -1248,7 +1248,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
 class _MobileEntryCard extends StatelessWidget {
   const _MobileEntryCard({
     required this.entry,
-    required this.role,
+    required this.perms,
     required this.onTap,
     required this.onVerify,
     required this.onApprove,
@@ -1258,7 +1258,7 @@ class _MobileEntryCard extends StatelessWidget {
   });
 
   final GateEntry entry;
-  final UserRole? role;
+  final Permissions perms;
   final VoidCallback onTap;
   final VoidCallback onVerify;
   final VoidCallback onApprove;
@@ -1303,19 +1303,9 @@ class _MobileEntryCard extends StatelessWidget {
     }
   }
 
-  bool get _showVerify =>
-      entry.status == 'inward_created' &&
-      (role == UserRole.warehouseExecutive || role.isAdminOrWarehouseManager);
-  bool get _showApprove =>
-      entry.status == 'verification_pending' &&
-      (role == UserRole.warehouseManager ||
-          role == UserRole.admin ||
-          role == UserRole.whMgr);
-  bool get _showClose =>
-      entry.status == 'approved' &&
-      (role == UserRole.warehouseManager ||
-          role == UserRole.admin ||
-          role == UserRole.whMgr);
+  bool get _showVerify => entry.status == 'inward_created' && perms.can('gate_entry.verify');
+  bool get _showApprove => entry.status == 'verification_pending' && perms.can('gate_entry.approve');
+  bool get _showClose => entry.status == 'approved' && perms.can('gate_entry.close');
   bool get _showActions => _showVerify || _showApprove || _showClose;
 
   @override

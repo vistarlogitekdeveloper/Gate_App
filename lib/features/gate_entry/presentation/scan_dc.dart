@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/auth/user_role.dart';
+import '../../../core/auth/permissions.dart';
 import '../data/gate_entry_repository_impl.dart';
 import '../domain/models/gate_entry_query.dart';
 import '../domain/services/dc_qr.dart';
@@ -9,10 +9,7 @@ import 'gate_entry_detail_page.dart';
 import 'widgets/e_invoice_qr_scanner_page.dart';
 
 /// Who may scan a delivery challan at the gate: whoever may record Gate Out.
-bool canScanDc(UserRole? role) =>
-    role == UserRole.gateSecurity ||
-    role == UserRole.warehouseExecutive ||
-    (role?.isAdminOrWarehouseManager ?? false);
+bool canScanDc(Permissions perms) => perms.can('gate_entry.gate_out');
 
 void _say(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(

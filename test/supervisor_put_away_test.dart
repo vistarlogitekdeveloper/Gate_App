@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gate_reco_app/core/auth/permissions.dart';
 import 'package:gate_reco_app/core/auth/user_role.dart';
 import 'package:gate_reco_app/core/routing/app_router.dart';
 import 'package:gate_reco_app/features/put_away/domain/put_away_models.dart';
@@ -9,9 +10,14 @@ void main() {
     expect(UserRole.fromApi('supervisor'), UserRole.supervisor);
     expect(UserRole.fromApi('put_away'), UserRole.putAway);
     expect(UserRole.supervisor.isAdminOrWarehouseManager, isFalse);
-    expect(homeFor(UserRole.supervisor), '/app/supervisor');
-    expect(homeFor(UserRole.putAway), '/app/put-away');
-    expect(homeFor(UserRole.gateSecurity), '/app/dashboard');
+    Permissions of(UserRole r) => Permissions(kRoleDefaults[r]!);
+    expect(homeFor(of(UserRole.supervisor)), '/app/supervisor');
+    expect(homeFor(of(UserRole.putAway)), '/app/put-away');
+    expect(homeFor(of(UserRole.gateSecurity)), '/app/dashboard');
+    expect(homeFor(of(UserRole.admin)), '/app/dashboard');
+    expect(homeFor(const Permissions({})), '/app/no-access');
+    // Put Away given the main screens by an admin: the dashboard.
+    expect(homeFor(Permissions({...kRoleDefaults[UserRole.putAway]!, 'screens.gate'})), '/app/dashboard');
   });
 
   test('supervisor sheet: dock state and invoices with their checks', () {
