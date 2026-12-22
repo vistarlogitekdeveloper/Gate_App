@@ -8,7 +8,7 @@ import 'session_controller.dart';
 import 'session_state.dart';
 import 'user_role.dart';
 
-/// Roles & access (server migration 310): what the signed-in person may do.
+/// Roles & access (server migration 311): what the signed-in person may do.
 ///
 /// The organisation's admin ticks what each role may do; the server enforces
 /// every tick and sends the person's own list on GET /me/permissions. The app
