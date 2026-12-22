@@ -10,6 +10,7 @@ import '../data/vtt_repository.dart';
 import '../domain/vtt_dashboard.dart';
 import '../domain/vtt_models.dart' show durationLabel;
 import 'vtt_widgets.dart';
+import '../../../core/ui/formatters.dart';
 
 const _green = Color(0xFF2E7D32);
 const _amber = Color(0xFFE65100);
@@ -36,7 +37,7 @@ class VttDashboardView extends ConsumerStatefulWidget {
 }
 
 class _VttDashboardViewState extends ConsumerState<VttDashboardView> {
-  static final _day = DateFormat('dd MMM yyyy');
+  static final _day = AppDates.date;
   final _export = ReportExportService();
 
   late DateTime _from;
@@ -224,7 +225,7 @@ class _VttDashboardViewState extends ConsumerState<VttDashboardView> {
           for (final (label, from, to) in vttRangePresets(now))
             ChoiceChip(label: Text(label), selected: _preset == label, onSelected: (_) => _usePreset(label, from, to)),
           ChoiceChip(
-            avatar: const Icon(Icons.date_range_rounded, size: 18),
+            avatar: const Icon(Icons.date_range_outlined, size: 20),
             label: Text(_preset == 'Custom' ? '${_day.format(_from)} – ${_day.format(_to)}' : 'Custom'),
             selected: _preset == 'Custom',
             onSelected: (_) => _pickRange(),
@@ -262,7 +263,7 @@ class _VttDashboardViewState extends ConsumerState<VttDashboardView> {
             onPressed: _data == null || _exporting ? null : _exportExcel,
             icon: _exporting
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.download_rounded),
+                : const Icon(Icons.download_outlined),
             label: const Text('Excel'),
           ),
         ]),

@@ -108,7 +108,7 @@ class _RibbonButtonState extends State<RibbonButton> {
               ),
             )
           else if (widget.icon != null)
-            Icon(widget.icon, color: Colors.white, size: 18),
+            Icon(widget.icon, color: Colors.white, size: 20),
           if ((widget.loading || widget.icon != null)) const SizedBox(width: 9),
           Flexible(
             child: Text(

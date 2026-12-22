@@ -172,20 +172,20 @@ class AppScaffold extends ConsumerWidget {
 /// Every screen of the shell: icon, selected icon, sidebar label, short
 /// label (phone).
 const navItems = <int, (IconData, IconData, String, String)>{
-  0: (Icons.dashboard_outlined, Icons.dashboard_rounded, 'Dashboard', 'Dashboard'),
-  1: (Icons.local_shipping_outlined, Icons.local_shipping_rounded, 'Gate Entry', 'Gate Entry'),
-  2: (Icons.rule_folder_outlined, Icons.rule_folder_rounded, 'Reconciliation', 'Reco'),
-  3: (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Reports', 'Reports'),
-  4: (Icons.store_outlined, Icons.store_rounded, 'Vendor Master', 'Vendors'),
-  5: (Icons.delete_sweep_outlined, Icons.delete_sweep_rounded, 'Deleted Entries', 'Deleted'),
-  6: (Icons.fact_check_outlined, Icons.fact_check_rounded, 'Count Sheets', 'Count Sheets'),
-  7: (Icons.departure_board_outlined, Icons.departure_board_rounded, 'Vehicles at Gate', 'At Gate'),
-  8: (Icons.route_outlined, Icons.route_rounded, 'Vehicle Tracking', 'Trips'),
-  9: (Icons.inventory_2_outlined, Icons.inventory_2_rounded, 'Stock', 'Stock'),
-  10: (Icons.fact_check_outlined, Icons.fact_check_rounded, 'Dock & Check', 'Dock & Check'),
+  0: (Icons.dashboard_outlined, Icons.dashboard, 'Dashboard', 'Dashboard'),
+  1: (Icons.local_shipping_outlined, Icons.local_shipping, 'Gate Entry', 'Gate Entry'),
+  2: (Icons.rule_folder_outlined, Icons.rule_folder, 'Reconciliation', 'Reco'),
+  3: (Icons.bar_chart_outlined, Icons.bar_chart, 'Reports', 'Reports'),
+  4: (Icons.store_outlined, Icons.store, 'Vendor Master', 'Vendors'),
+  5: (Icons.delete_sweep_outlined, Icons.delete_sweep, 'Deleted Entries', 'Deleted'),
+  6: (Icons.list_alt_outlined, Icons.list_alt, 'Count Sheets', 'Count Sheets'),
+  7: (Icons.departure_board_outlined, Icons.departure_board, 'Vehicles at Gate', 'At Gate'),
+  8: (Icons.route_outlined, Icons.route, 'Vehicle Tracking', 'Trips'),
+  9: (Icons.inventory_2_outlined, Icons.inventory_2, 'Stock', 'Stock'),
+  10: (Icons.warehouse_outlined, Icons.warehouse, 'Dock & Check', 'Dock & Check'),
   11: (Icons.shelves, Icons.shelves, 'Put Away', 'Put Away'),
-  12: (Icons.manage_accounts_outlined, Icons.manage_accounts_rounded, 'Users', 'Users'),
-  13: (Icons.admin_panel_settings_outlined, Icons.admin_panel_settings_rounded, 'Roles & access', 'Roles'),
+  12: (Icons.manage_accounts_outlined, Icons.manage_accounts, 'Users', 'Users'),
+  13: (Icons.admin_panel_settings_outlined, Icons.admin_panel_settings, 'Roles & access', 'Roles'),
 };
 
 /// Phone bottom bar: at most 5 items, every one labelled. With more screens
@@ -270,8 +270,8 @@ class _MobileNavBar extends StatelessWidget {
               ),
             if (overflow)
               const NavigationDestination(
-                icon: Icon(Icons.menu_rounded),
-                selectedIcon: Icon(Icons.menu_open_rounded),
+                icon: Icon(Icons.menu_outlined),
+                selectedIcon: Icon(Icons.menu_open_outlined),
                 label: 'More',
               ),
           ],
@@ -402,21 +402,21 @@ class _DesktopSidebar extends StatelessWidget {
                 const _SectionLabel(label: 'OPERATIONS'),
                 _SidebarItem(
                   icon: Icons.dashboard_outlined,
-                  activeIcon: Icons.dashboard_rounded,
+                  activeIcon: Icons.dashboard,
                   label: 'Dashboard',
                   isSelected: selectedIndex == 0,
                   onTap: () => onSelect(0),
                 ),
                 _SidebarItem(
                   icon: Icons.local_shipping_outlined,
-                  activeIcon: Icons.local_shipping_rounded,
+                  activeIcon: Icons.local_shipping,
                   label: 'Gate Entry',
                   isSelected: selectedIndex == 1,
                   onTap: () => onSelect(1),
                 ),
                 _SidebarItem(
                   icon: Icons.departure_board_outlined,
-                  activeIcon: Icons.departure_board_rounded,
+                  activeIcon: Icons.departure_board,
                   label: 'Vehicles at Gate',
                   isSelected: selectedIndex == 7,
                   onTap: () => onSelect(7),
@@ -424,7 +424,7 @@ class _DesktopSidebar extends StatelessWidget {
                 if (showTracking)
                   _SidebarItem(
                     icon: Icons.route_outlined,
-                    activeIcon: Icons.route_rounded,
+                    activeIcon: Icons.route,
                     label: 'Vehicle Tracking',
                     isSelected: selectedIndex == 8,
                     onTap: () => onSelect(8),
@@ -432,14 +432,14 @@ class _DesktopSidebar extends StatelessWidget {
                 if (showStock)
                   _SidebarItem(
                     icon: Icons.inventory_2_outlined,
-                    activeIcon: Icons.inventory_2_rounded,
+                    activeIcon: Icons.inventory_2,
                     label: 'Stock',
                     isSelected: selectedIndex == 9,
                     onTap: () => onSelect(9),
                   ),
                 _SidebarItem(
-                  icon: Icons.fact_check_outlined,
-                  activeIcon: Icons.fact_check_rounded,
+                  icon: Icons.list_alt_outlined,
+                  activeIcon: Icons.list_alt,
                   label: 'Count Sheets',
                   isSelected: selectedIndex == 6,
                   onTap: () => onSelect(6),
@@ -448,11 +448,11 @@ class _DesktopSidebar extends StatelessWidget {
                 if (showPutAway) _item(11),
                 if (showReconciliation) ...[
                   const SizedBox(height: 22),
-                  const _SectionLabel(label: 'RECONCILIATION'),
+                  const _SectionLabel(label: 'SAP GRN'),
                   _SidebarItem(
                     icon: Icons.rule_folder_outlined,
-                    activeIcon: Icons.rule_folder_rounded,
-                    label: 'Exceptions',
+                    activeIcon: Icons.rule_folder,
+                    label: 'Reconciliation',
                     isSelected: selectedIndex == 2,
                     onTap: () => onSelect(2),
                   ),
@@ -462,7 +462,7 @@ class _DesktopSidebar extends StatelessWidget {
                   const _SectionLabel(label: 'ANALYTICS'),
                   _SidebarItem(
                     icon: Icons.bar_chart_outlined,
-                    activeIcon: Icons.bar_chart_rounded,
+                    activeIcon: Icons.bar_chart,
                     label: 'Reports',
                     isSelected: selectedIndex == 3,
                     onTap: () => onSelect(3),
@@ -475,7 +475,7 @@ class _DesktopSidebar extends StatelessWidget {
                 if (showVendorMaster) ...[
                   _SidebarItem(
                     icon: Icons.store_outlined,
-                    activeIcon: Icons.store_rounded,
+                    activeIcon: Icons.store,
                     label: 'Vendor Master',
                     isSelected: selectedIndex == 4,
                     onTap: () => onSelect(4),
@@ -484,7 +484,7 @@ class _DesktopSidebar extends StatelessWidget {
                 if (showDeletedEntries)
                   _SidebarItem(
                     icon: Icons.delete_sweep_outlined,
-                    activeIcon: Icons.delete_sweep_rounded,
+                    activeIcon: Icons.delete_sweep,
                     label: 'Deleted Entries',
                     isSelected: selectedIndex == 5,
                     onTap: () => onSelect(5),
@@ -492,7 +492,7 @@ class _DesktopSidebar extends StatelessWidget {
                 if (showUsers)
                   _SidebarItem(
                     icon: Icons.manage_accounts_outlined,
-                    activeIcon: Icons.manage_accounts_rounded,
+                    activeIcon: Icons.manage_accounts,
                     label: 'Users',
                     isSelected: selectedIndex == 12,
                     onTap: () => onSelect(12),
@@ -501,7 +501,7 @@ class _DesktopSidebar extends StatelessWidget {
                 if (showRoles)
                   _SidebarItem(
                     icon: Icons.admin_panel_settings_outlined,
-                    activeIcon: Icons.admin_panel_settings_rounded,
+                    activeIcon: Icons.admin_panel_settings,
                     label: 'Roles & access',
                     isSelected: selectedIndex == 13,
                     onTap: () => onSelect(13),
@@ -668,6 +668,30 @@ class _SidebarItem extends StatefulWidget {
 
 class _SidebarItemState extends State<_SidebarItem> {
   bool _hover = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isSelected) _reveal();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SidebarItem old) {
+    super.didUpdateWidget(old);
+    if (widget.isSelected && !old.isSelected) _reveal();
+  }
+
+  /// On a short window the current screen's item can sit below the fold
+  /// (Roles, Users); scroll it into view so you can see where you are.
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

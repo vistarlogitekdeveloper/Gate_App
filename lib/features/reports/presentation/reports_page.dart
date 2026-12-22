@@ -18,13 +18,14 @@ import '../domain/services/report_export_service.dart';
 import '../../stock/data/stock_repository.dart';
 import '../../stock/domain/stock_report.dart';
 import '../../stock/presentation/stock_reports_page.dart';
+import '../../../core/ui/formatters.dart';
 
 // Shared once-allocated DateFormat instances. Constructing DateFormat is
 // expensive (pattern parse + intl symbol alloc) — doing it once per row
 // in itemBuilders was the biggest jank source on this screen.
-final DateFormat _kListDateFormat = DateFormat('MMM dd, yyyy - hh:mm a');
-final DateFormat _kShortDateFormat = DateFormat('MMM dd');
-final DateFormat _kDayDateFormat = DateFormat('MMM dd, yyyy');
+final DateFormat _kListDateFormat = AppDates.full;
+final DateFormat _kShortDateFormat = AppDates.day;
+final DateFormat _kDayDateFormat = AppDates.date;
 final NumberFormat _kRowCountFormat = NumberFormat.decimalPattern();
 
 class _ReportQuery {
@@ -743,6 +744,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         title: const Text('Reports & Exports'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.invalidate(reportsPreviewProvider(query)),
           ),
@@ -832,7 +834,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     InputDecoration inputStyle(String hint, IconData icon) {
       return InputDecoration(
         hintText: hint,
-        prefixIcon: Icon(icon, size: 18),
+        prefixIcon: Icon(icon, size: 20),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -961,90 +963,18 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: (_isExportingExcel || _isExportingPdf)
-                            ? null
-                            : _exportExcel,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_isExportingExcel)
-                                const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white),
-                                  ),
-                                )
-                              else
-                                const Icon(Icons.table_chart, size: 16),
-                              if (!tiny) ...[
-                                const SizedBox(width: 4),
-                                Text(
-                                  _isExportingExcel
-                                      ? (_exportProgress ?? 'Generating...')
-                                      : (ultraCompact ? 'XLS' : 'Excel'),
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: (_isExportingExcel || _isExportingPdf)
-                            ? null
-                            : _exportPdf,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFDC2626),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_isExportingPdf)
-                                const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white),
-                                  ),
-                                )
-                              else
-                                const Icon(Icons.picture_as_pdf, size: 16),
-                              if (!tiny) ...[
-                                const SizedBox(width: 4),
-                                Text(
-                                  _isExportingPdf
-                                      ? (_exportProgress ?? 'Generating...')
-                                      : 'PDF',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                // One Export menu instead of full-width green and red
+                // buttons: exporting is a secondary action on this page.
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _ExportMenu(
+                    busy: _isExportingExcel || _isExportingPdf,
+                    progress: _isExportingExcel || _isExportingPdf
+                        ? (_exportProgress ?? 'Generating…')
+                        : null,
+                    onExcel: _exportExcel,
+                    onPdf: _exportPdf,
+                  ),
                 ),
               ],
             );
@@ -1132,115 +1062,36 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         _selectedReport == 'Vehicle TAT Report') {
       final summary = data.gateEntrySummary;
 
-      final cards = [
-        _gateEntryFilterCard(
-          context,
-          title: _gateInFilter,
-          value: '${summary.gateIn}',
-          subtitle: 'Incoming',
-          icon: Icons.login,
-          accent: Colors.indigo,
-          isSelected: _gateEntryCardFilter == _gateInFilter,
-          onTap: () => setState(() {
-            _gateEntryCardFilter = _gateInFilter;
-            _resetGateEntryPaging();
-          }),
-        ),
-        _gateEntryFilterCard(
-          context,
-          title: _gateOutFilter,
-          value: '${summary.gateOut}',
-          subtitle: 'Outgoing',
-          icon: Icons.logout,
-          accent: Colors.deepOrange,
-          isSelected: _gateEntryCardFilter == _gateOutFilter,
-          onTap: () => setState(() {
-            _gateEntryCardFilter = _gateOutFilter;
-            _resetGateEntryPaging();
-          }),
-        ),
-        _gateEntryFilterCard(
-          context,
-          title: 'Total',
-          value: '${summary.total}',
-          subtitle: 'All entries',
-          icon: Icons.dashboard_customize,
-          accent: Colors.blueGrey,
-          isSelected: _gateEntryCardFilter == _reportAllFilter,
-          onTap: () => setState(() {
-            _gateEntryCardFilter = _reportAllFilter;
-            _resetGateEntryPaging();
-          }),
-        ),
-        _gateEntryFilterCard(
-          context,
-          title: _todayFilter,
-          value: '${summary.today}',
-          subtitle: 'Entries today',
-          icon: Icons.today,
-          accent: Colors.teal,
-          isSelected: _gateEntryCardFilter == _todayFilter,
-          onTap: () => setState(() {
-            _gateEntryCardFilter = _todayFilter;
-            _resetGateEntryPaging();
-          }),
-        ),
-        _gateEntryFilterCard(
-          context,
-          title: _yesterdayFilter,
-          value: '${summary.yesterday}',
-          subtitle: 'Yesterday',
-          icon: Icons.history,
-          accent: Colors.purple,
-          isSelected: _gateEntryCardFilter == _yesterdayFilter,
-          onTap: () => setState(() {
-            _gateEntryCardFilter = _yesterdayFilter;
-            _resetGateEntryPaging();
-          }),
-        ),
-        _gateEntryFilterCard(
-          context,
-          title: _thisWeekFilter,
-          value: '${summary.thisWeek}',
-          subtitle: 'This week',
-          icon: Icons.view_week,
-          accent: Colors.cyan,
-          isSelected: _gateEntryCardFilter == _thisWeekFilter,
-          onTap: () => setState(() {
-            _gateEntryCardFilter = _thisWeekFilter;
-            _resetGateEntryPaging();
-          }),
-        ),
-        _gateEntryFilterCard(
-          context,
-          title: _thisMonthFilter,
-          value: '${summary.thisMonth}',
-          subtitle: 'This month',
-          icon: Icons.calendar_month,
-          accent: Colors.amber.shade800,
-          isSelected: _gateEntryCardFilter == _thisMonthFilter,
-          onTap: () => setState(() {
-            _gateEntryCardFilter = _thisMonthFilter;
-            _resetGateEntryPaging();
-          }),
-        ),
+      // One row of filter chips with their counts. The Gate Entry screen
+      // already shows these numbers as tiles; here they only filter.
+      final filters = <(String, String, int)>[
+        (_reportAllFilter, 'All', summary.total),
+        (_gateInFilter, _gateInFilter, summary.gateIn),
+        (_gateOutFilter, _gateOutFilter, summary.gateOut),
+        (_todayFilter, _todayFilter, summary.today),
+        (_yesterdayFilter, _yesterdayFilter, summary.yesterday),
+        (_thisWeekFilter, _thisWeekFilter, summary.thisWeek),
+        (_thisMonthFilter, _thisMonthFilter, summary.thisMonth),
       ];
-
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final spacing = isMob ? 8.0 : 10.0;
-          final columns = isMob ? 2 : 5;
-          final width =
-              (constraints.maxWidth - (spacing * (columns - 1))) / columns;
-
-          return Wrap(
-            spacing: spacing,
-            runSpacing: spacing,
-            children: cards
-                .map((card) => SizedBox(width: width, child: card))
-                .toList(),
-          );
-        },
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final (key, label, count) in filters)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text('$label · $count'),
+                  selected: _gateEntryCardFilter == key,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() {
+                    _gateEntryCardFilter = key;
+                    _resetGateEntryPaging();
+                  }),
+                ),
+              ),
+          ],
+        ),
       );
     } else if (_selectedReport == 'GRN Reconciliation Report') {
       int matched = 0;
@@ -1478,87 +1329,6 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     );
   }
 
-  Widget _gateEntryFilterCard(
-    BuildContext context, {
-    required String title,
-    required String value,
-    required String subtitle,
-    required IconData icon,
-    required Color accent,
-    required VoidCallback onTap,
-    bool isSelected = false,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final borderColor = isSelected
-        ? accent.withValues(alpha: 0.7)
-        : colorScheme.outlineVariant.withValues(alpha: 0.5);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? accent.withValues(alpha: 0.08)
-                : colorScheme.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: borderColor,
-              width: isSelected ? 1.4 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: isSelected ? 0.2 : 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 18, color: accent),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      value,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                    ),
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                    ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 10,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _summaryCard(
     BuildContext context,
     String title,
@@ -1570,18 +1340,18 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.25)),
-        color: accent.withValues(alpha: 0.08),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        color: Theme.of(context).colorScheme.surface,
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
+              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 18, color: accent),
+            child: Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1809,7 +1579,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                     ),
                     child: Icon(
                       isGateIn ? Icons.login : Icons.logout,
-                      size: 18,
+                      size: 20,
                       color: accent,
                     ),
                   ),
@@ -1933,7 +1703,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         children: [
           Icon(
             icon,
-            size: 14,
+            size: 16,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 6),
@@ -2240,7 +2010,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                       color: accent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.rule_folder_outlined, size: 18, color: accent),
+                    child: Icon(Icons.rule_folder_outlined, size: 20, color: accent),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -2451,7 +2221,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                       color: accent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.error_outline, size: 18, color: accent),
+                    child: Icon(Icons.error_outline, size: 20, color: accent),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -2569,3 +2339,51 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
 }
 
 
+
+
+/// Export button with Excel and PDF in its menu. While a file is being made
+/// the button shows a spinner and the progress text, and cannot be pressed.
+class _ExportMenu extends StatelessWidget {
+  final bool busy;
+  final String? progress;
+  final VoidCallback onExcel;
+  final VoidCallback onPdf;
+
+  const _ExportMenu({
+    required this.busy,
+    required this.progress,
+    required this.onExcel,
+    required this.onPdf,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.table_chart_outlined, size: 20),
+          onPressed: onExcel,
+          child: const Text('Excel (.xlsx)'),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+          onPressed: onPdf,
+          child: const Text('PDF'),
+        ),
+      ],
+      builder: (context, controller, _) => OutlinedButton.icon(
+        onPressed: busy
+            ? null
+            : () => controller.isOpen ? controller.close() : controller.open(),
+        icon: busy
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.download_outlined, size: 20),
+        label: Text(progress ?? 'Export'),
+      ),
+    );
+  }
+}

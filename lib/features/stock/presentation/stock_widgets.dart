@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../domain/stock_models.dart';
+import '../../../core/ui/formatters.dart';
 
-final stockDateTime = DateFormat('dd MMM, hh:mm a');
+final stockDateTime = AppDates.short;
 
 const stockGreen = Color(0xFF2E7D32);
 const stockBlue = Color(0xFF1565C0);
@@ -60,7 +60,7 @@ class ScanProgress extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.qr_code_2_rounded, size: 15, color: color),
+          Icon(Icons.qr_code_2_outlined, size: 16, color: color),
           const SizedBox(width: 4),
           Text(
             'Scanned $scanned / $pieces${short > 0 ? ' · $short short' : ''} · $inStock in stock',

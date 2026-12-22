@@ -263,7 +263,7 @@ class _RolesPageState extends ConsumerState<RolesPage> {
         actions: [
           IconButton(
             tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_outlined),
             onPressed: _loading || _saving
                 ? null
                 : () async {
@@ -341,7 +341,7 @@ class _RolesPageState extends ConsumerState<RolesPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
           child: Row(children: [
-            Icon(Icons.lock_outline, size: 15, color: theme.colorScheme.onSurfaceVariant),
+            Icon(Icons.lock_outline, size: 16, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: 6),
             Expanded(child: Text('Users and Roles & access always stay on for Admin.', style: muted)),
           ]),
@@ -669,7 +669,7 @@ class _SaveBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Row(children: [
-            Icon(Icons.info_outline, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            Icon(Icons.info_outline, size: 20, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(child: Text('Unsaved changes to $role', overflow: TextOverflow.ellipsis)),
             TextButton(onPressed: saving ? null : onDiscard, child: const Text('Discard')),

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/auth/permissions.dart';
@@ -16,9 +15,11 @@ import '../../gate_entry/presentation/gate_entry_form_page.dart';
 import '../data/vehicle_report_repository.dart';
 import '../domain/vehicle_report.dart';
 import 'report_qr_page.dart';
+import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/updated_ago.dart';
 
-final _time = DateFormat('hh:mm a');
-final _dateTime = DateFormat('dd MMM, hh:mm a');
+final _time = AppDates.time;
+final _dateTime = AppDates.short;
 String _fmt(DateTime? at) => at == null ? '—' : _dateTime.format(at);
 
 
@@ -40,6 +41,7 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
   final _searchCtrl = TextEditingController();
   Timer? _debounce;
   Timer? _autoRefresh;
+  DateTime? _loadedAt;
   String? _search;
   int _seq = 0;
 
@@ -94,6 +96,7 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
       setState(() {
         _loading = false;
         _error = null;
+        _loadedAt = DateTime.now();
         if (history) {
           _history = page.reports;
           _historyPage = page.page;
@@ -237,20 +240,20 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
             mob
                 ? IconButton(
                     tooltip: 'Reporting QR code',
-                    icon: const Icon(Icons.qr_code_2_rounded),
+                    icon: const Icon(Icons.qr_code_2_outlined),
                     onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const ReportQrPage())),
                   )
                 : TextButton.icon(
                     onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const ReportQrPage())),
-                    icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                    icon: const Icon(Icons.qr_code_2_outlined, size: 20),
                     label: const Text('Reporting QR'),
                   ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_outlined),
           ),
           const SizedBox(width: 8),
         ],
@@ -268,11 +271,11 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
           padding: EdgeInsets.fromLTRB(mob ? 16 : 24, 16, mob ? 16 : 24, mob ? 96 : 24),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SectionHeader(
-              title: _onHistory ? 'History' : 'Waiting outside the gate',
-              subtitle: _onHistory
+            PageSummary(
+              text: _onHistory
                   ? '$_historyTotal vehicle${_historyTotal == 1 ? '' : 's'} — entered, removed or expired.'
                   : 'Reported by drivers with the QR code. Tap Gate Entry when the vehicle comes in.',
+              trailing: mob || _onHistory ? null : UpdatedAgo(at: _loadedAt),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -341,7 +344,7 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
                     icon: _loadingMore
                         ? const SizedBox(
                             width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.expand_more_rounded),
+                        : const Icon(Icons.expand_more_outlined),
                     label: const Text('Show more'),
                   ),
                 ),
@@ -378,7 +381,7 @@ class _WaitingCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.local_shipping_rounded, color: theme.colorScheme.primary),
+              Icon(Icons.local_shipping_outlined, color: theme.colorScheme.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -393,7 +396,7 @@ class _WaitingCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Reported at ${r.reportedAt == null ? '—' : _time.format(r.reportedAt!)}'
-            '${r.reportedAt == null ? '' : ' · ${DateFormat('dd MMM').format(r.reportedAt!)}'}',
+            '${r.reportedAt == null ? '' : ' · ${AppDates.day.format(r.reportedAt!)}'}',
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -427,14 +430,14 @@ class _WaitingCard extends StatelessWidget {
                 if (onRemove != null)
                   TextButton.icon(
                     onPressed: onRemove,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(Icons.close_outlined, size: 20),
                     label: const Text('Remove'),
                   ),
                 const Spacer(),
                 if (onGateEntry != null)
                   FilledButton.icon(
                     onPressed: onGateEntry,
-                    icon: const Icon(Icons.login_rounded, size: 18),
+                    icon: const Icon(Icons.login_outlined, size: 20),
                     label: const Text('Gate Entry'),
                   ),
               ],

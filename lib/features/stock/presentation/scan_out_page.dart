@@ -92,7 +92,7 @@ class _ScanOutPageState extends ConsumerState<ScanOutPage> {
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton.icon(
               onPressed: () => Navigator.of(context).pop(List<String>.from(_labels)),
-              icon: const Icon(Icons.check_rounded),
+              icon: const Icon(Icons.check_outlined),
               label: Text('Done (${_labels.length})'),
             ),
           ),
@@ -126,7 +126,7 @@ class _ScanOutPageState extends ConsumerState<ScanOutPage> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(children: [
-                  Icon(_messageOk ? Icons.check_circle_rounded : Icons.error_rounded,
+                  Icon(_messageOk ? Icons.check_circle_outlined : Icons.error_outlined,
                       color: _messageOk ? stockGreen : theme.colorScheme.error),
                   const SizedBox(width: 8),
                   Expanded(child: Text(_message!, style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -144,11 +144,11 @@ class _ScanOutPageState extends ConsumerState<ScanOutPage> {
                 margin: const EdgeInsets.only(bottom: 6),
                 child: ListTile(
                   dense: true,
-                  leading: const Icon(Icons.outbox_rounded, color: stockBlue),
+                  leading: const Icon(Icons.outbox_outlined, color: stockBlue),
                   title: Text(s, style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5)),
                   trailing: IconButton(
                     tooltip: 'Leave this piece out',
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(Icons.close_outlined),
                     onPressed: () => setState(() => _labels.remove(s)),
                   ),
                 ),

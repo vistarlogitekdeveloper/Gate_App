@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'vistar_assets.dart';
 
-/// Premium surface card with optional bottom-right S-mark corner accent
-/// and ribbon-glow hover. Honors light + dark themes.
+/// Surface card. [glowOnHover] now only darkens the border on hover (no lift,
+/// no glow) and [cornerAccent] is ignored: decoration competed with the data.
 class VistarCard extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -41,11 +40,6 @@ class _VistarCardState extends State<VistarCard> {
 
     final card = AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      transform: Matrix4.translationValues(
-        0,
-        widget.glowOnHover && _hover ? -2 : 0,
-        0,
-      ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -57,37 +51,15 @@ class _VistarCardState extends State<VistarCard> {
         ),
         border: Border.all(
           color: widget.glowOnHover && _hover
-              ? VistarTokens.pink.withValues(alpha: 0.35)
+              ? theme.colorScheme.outline
               : theme.colorScheme.outlineVariant,
         ),
         borderRadius: BorderRadius.circular(widget.radius),
-        boxShadow: widget.glowOnHover && _hover
-            ? VistarTokens.glow(isDark)
-            : null,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(widget.radius),
         child: Stack(
           children: [
-            if (widget.cornerAccent)
-              Positioned(
-                right: -26,
-                bottom: -30,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: 0.05,
-                    child: Image.asset(
-                      VistarAssets.sMark,
-                      width: 120,
-                      height: 120,
-                      fit: BoxFit.contain,
-                      cacheWidth: 360,
-                      cacheHeight: 360,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
-              ),
             Padding(padding: widget.padding, child: widget.child),
           ],
         ),

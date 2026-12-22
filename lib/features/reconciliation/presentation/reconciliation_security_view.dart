@@ -16,10 +16,11 @@ import '../../gate_entry/presentation/gate_entry_detail_page.dart';
 import '../domain/entities/reconciliation_item.dart';
 import '../domain/reconciliation_period_filter.dart';
 import 'controllers/reconciliation_security_controller.dart';
+import '../../../core/ui/formatters.dart';
 
 // Shared once-allocated DateFormat — constructing this is expensive and was
 // happening per row inside the desktop table's .map().
-final DateFormat _kListDateFormat = DateFormat('MMM dd, yyyy - hh:mm a');
+final DateFormat _kListDateFormat = AppDates.full;
 
 class ReconciliationSecurityView extends ConsumerStatefulWidget {
   const ReconciliationSecurityView({super.key});
@@ -56,6 +57,7 @@ class _ReconciliationSecurityViewState
         title: const Text('Reconciliation Dashboard'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () => ref
                 .read(reconciliationSecurityControllerProvider.notifier)
@@ -130,7 +132,7 @@ class _ReconciliationSecurityViewState
     final cards = [
       _summaryCard(
           context, 'Matched', matched, Icons.check_circle, Colors.green),
-      _summaryCard(context, 'Unresolved', unresolved, Icons.warning_amber_rounded,
+      _summaryCard(context, 'Unresolved', unresolved, Icons.warning_amber_outlined,
           Colors.red),
       _summaryCard(
           context, 'Resolved', resolved, Icons.verified, Colors.blue),
@@ -222,7 +224,7 @@ class _ReconciliationSecurityViewState
         padding: const EdgeInsets.all(16.0),
         child: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Colors.red),
+            const Icon(Icons.warning_amber_outlined, color: Colors.red),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

@@ -123,9 +123,9 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    Icons.cloud_upload_rounded,
+                    Icons.cloud_upload_outlined,
                     color: colorScheme.primary,
-                    size: 22,
+                    size: 24,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -171,7 +171,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.download_rounded, size: 18),
+                      : const Icon(Icons.download_outlined, size: 20),
                   label: Text(_isDownloadingTemplate
                       ? 'Preparing...'
                       : 'Download Template'),
@@ -187,7 +187,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                 ),
                 OutlinedButton.icon(
                   onPressed: isLoading ? null : notifier.pickFile,
-                  icon: const Icon(Icons.folder_open_rounded, size: 18),
+                  icon: const Icon(Icons.folder_open_outlined, size: 20),
                   label: const Text('Choose $allowedFileLabel File'),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
@@ -215,7 +215,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.insert_drive_file_rounded,
+                          Icons.insert_drive_file_outlined,
                           size: 16,
                           color: colorScheme.onSecondaryContainer,
                         ),
@@ -246,7 +246,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                             color: colorScheme.onPrimary,
                           ),
                         )
-                      : const Icon(Icons.upload_rounded, size: 18),
+                      : const Icon(Icons.upload_outlined, size: 20),
                   label: Text(isLoading ? 'Uploading...' : 'Upload GRNs'),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(

@@ -15,6 +15,7 @@ import 'trip_detail_page.dart';
 import 'vtt_dashboard_view.dart';
 import 'vtt_setup_page.dart';
 import 'vtt_widgets.dart';
+import '../../../core/ui/widgets/updated_ago.dart';
 
 /// Vehicle tracking: the live board (where every vehicle is, one tap to
 /// record the next checkpoint) and the trips list.
@@ -37,6 +38,7 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
   late final TabController _tabs;
   final _searchCtrl = TextEditingController();
   Timer? _autoRefresh;
+  DateTime? _boardAt;
   Timer? _debounce;
   String _search = '';
   int _seq = 0;
@@ -105,7 +107,10 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
       } else {
         final board = await repo.board();
         if (!mounted || seq != _seq) return;
-        setState(() => _board = board);
+        setState(() {
+          _board = board;
+          _boardAt = DateTime.now();
+        });
       }
       if (mounted) setState(() => _loading = false);
     } catch (e) {
@@ -177,7 +182,7 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton.icon(
             onPressed: () => Navigator.pop(ctx, true),
-            icon: const Icon(Icons.check_rounded),
+            icon: const Icon(Icons.check_outlined),
             label: const Text('Record'),
           ),
         ],
@@ -233,17 +238,17 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
         actions: [
           if (canManage)
             mob
-                ? IconButton(tooltip: 'Setup', icon: const Icon(Icons.tune_rounded), onPressed: _openSetup)
+                ? IconButton(tooltip: 'Setup', icon: const Icon(Icons.tune_outlined), onPressed: _openSetup)
                 : TextButton.icon(
                     onPressed: _openSetup,
-                    icon: const Icon(Icons.tune_rounded, size: 18),
+                    icon: const Icon(Icons.tune_outlined, size: 20),
                     label: const Text('Setup'),
                   ),
           if ((settings?.enabled ?? false) && !_onDashboard)
             IconButton(
               tooltip: 'Refresh',
               onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(Icons.refresh_outlined),
             ),
           const SizedBox(width: 8),
         ],
@@ -275,14 +280,14 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
   Widget _switchedOff(VttSettings? s) {
     if (s?.canManage ?? false) {
       return VttMessage(
-        icon: Icons.route_rounded,
+        icon: Icons.route_outlined,
         color: Theme.of(context).colorScheme.primary,
         text: 'Vehicle tracking is off for your organisation.\n'
             'Choose the checkpoints you want (Gate In / Out, Dock In / Out, or the full route), '
             'add your vehicles and switch it on.',
         action: FilledButton.icon(
           onPressed: _openSetup,
-          icon: const Icon(Icons.tune_rounded),
+          icon: const Icon(Icons.tune_outlined),
           label: const Text('Set up vehicle tracking'),
         ),
       );
@@ -330,12 +335,12 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
         (board?.vehicles ?? const <VttBoardRow>[]).where((v) => key.isEmpty || v.vehicleNo.contains(key)).toList();
     final onTrip = rows.where((v) => v.trip != null).length;
     return [
-      SectionHeader(
-        title: 'Live',
-        subtitle: board == null
+      PageSummary(
+        text: board == null
             ? 'Where every vehicle is on its trip.'
             : '$onTrip of ${board.vehicles.length} vehicle${board.vehicles.length == 1 ? '' : 's'} on a trip · '
                 '${board.checkpoints.length} checkpoints. Tap Record when the vehicle reaches yours.',
+        trailing: isMobile(context) ? null : UpdatedAgo(at: _boardAt),
       ),
       const SizedBox(height: 12),
       _searchField('Search vehicle number…'),
@@ -373,9 +378,8 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
 
   List<Widget> _tripsTab() {
     return [
-      SectionHeader(
-        title: 'Trips',
-        subtitle: '$_total trip${_total == 1 ? '' : 's'}, newest first. Tap one for every time recorded.',
+      PageSummary(
+        text: '$_total trip${_total == 1 ? '' : 's'}, newest first. Tap one for every time recorded.',
       ),
       const SizedBox(height: 12),
       _searchField('Search vehicle number…'),
@@ -419,7 +423,7 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
               onPressed: _loadingMore ? null : _loadMore,
               icon: _loadingMore
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.expand_more_rounded),
+                  : const Icon(Icons.expand_more_outlined),
               label: const Text('Show more'),
             ),
           ),
@@ -460,7 +464,7 @@ class _BoardCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(trip == null ? Icons.local_shipping_outlined : Icons.local_shipping_rounded,
+                Icon(trip == null ? Icons.local_shipping_outlined : Icons.local_shipping_outlined,
                     color: trip == null ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary),
                 const SizedBox(width: 10),
                 Expanded(
@@ -472,7 +476,7 @@ class _BoardCard extends StatelessWidget {
                 if (v.stale)
                   const Padding(
                     padding: EdgeInsets.only(right: 6),
-                    child: VttChip(label: 'Open > 24h', color: Color(0xFFD32F2F), icon: Icons.warning_amber_rounded),
+                    child: VttChip(label: 'Open > 24h', color: Color(0xFFD32F2F), icon: Icons.warning_amber_outlined),
                   ),
                 if (trip != null)
                   VttChip(
@@ -542,7 +546,7 @@ class _BoardCard extends StatelessWidget {
   Widget _recordButton(VttRecordable c, bool primary, bool busy, bool anyBusy) {
     final icon = busy
         ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-        : const Icon(Icons.touch_app_rounded, size: 18);
+        : const Icon(Icons.touch_app_outlined, size: 20);
     final label = Text('Record ${c.name}');
     final onPressed = anyBusy ? null : () => onRecord(c);
     return primary
@@ -582,7 +586,7 @@ class _TripCard extends StatelessWidget {
                 if (revised > 0)
                   const Padding(
                     padding: EdgeInsets.only(right: 6),
-                    child: VttChip(label: 'Revised', color: vttRevisedColor, icon: Icons.edit_calendar_rounded),
+                    child: VttChip(label: 'Revised', color: vttRevisedColor, icon: Icons.edit_calendar_outlined),
                   ),
                 VttChip(label: vttTripStatusLabel(t.status), color: vttTripStatusColor(t.status)),
               ],

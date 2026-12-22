@@ -50,7 +50,7 @@ Future<void> scanDcAndOpen(BuildContext context, WidgetRef ref) async {
     final go = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+        icon: const Icon(Icons.warning_amber_outlined, color: Colors.orange),
         title: const Text('Different vehicle'),
         content: Text('The challan ${dc.dcNo} names ${dc.vehicleNo}, but its gate entry is for ${entry.vehicleNo}.\n\n'
             'Check the lorry before letting it out.'),

@@ -96,6 +96,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     return Scaffold(
       body: VistarBackground(
+        showWatermark: true,
         child: SafeArea(
           child: Stack(
             children: [
@@ -391,55 +392,12 @@ class _ArtPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 36),
-                // Stat row
-                const Row(
-                  children: [
-                    _StatBlock(value: '99.8%', label: 'Reco accuracy'),
-                    SizedBox(width: 28),
-                    _StatBlock(value: '<2m', label: 'Avg gate TAT'),
-                    SizedBox(width: 28),
-                    _StatBlock(value: '24×7', label: 'Live sync'),
-                  ],
-                ),
                 const Spacer(),
               ],
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _StatBlock extends StatelessWidget {
-  final String value;
-  final String label;
-  const _StatBlock({required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        RibbonText(
-          value,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            height: 1,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            letterSpacing: 0.4,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -569,10 +527,19 @@ class _LoginForm extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.only(left: 12, top: 2),
+            child: Text(
+              'Forgot your password? Your admin can set a new one.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           RibbonButton(
             label: isLoading ? 'Signing in…' : 'Continue',
-            icon: isLoading ? null : Icons.lock_open_rounded,
+            icon: isLoading ? null : Icons.lock_open_outlined,
             loading: isLoading,
             fullWidth: true,
             onPressed: isLoading ? null : onLogin,

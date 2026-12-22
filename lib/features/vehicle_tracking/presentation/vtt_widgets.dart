@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../domain/vtt_models.dart';
+import '../../../core/ui/formatters.dart';
 
-final vttTime = DateFormat('hh:mm a');
-final vttDateTime = DateFormat('dd MMM, hh:mm a');
+final vttTime = AppDates.time;
+final vttDateTime = AppDates.short;
 
 String vttWhen(DateTime? at) {
   if (at == null) return '—';
@@ -51,7 +51,7 @@ class VttChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 4)],
+            if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 4)],
             Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
           ],
         ),

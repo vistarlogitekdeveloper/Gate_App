@@ -257,7 +257,7 @@ class _TripDetailPageState extends ConsumerState<TripDetailPage> {
                       if (e.canRevise)
                         TextButton.icon(
                           onPressed: _busy ? null : () => _revise(e),
-                          icon: const Icon(Icons.edit_calendar_rounded, size: 16),
+                          icon: const Icon(Icons.edit_calendar_outlined, size: 16),
                           label: const Text('Revise'),
                         ),
                     ],

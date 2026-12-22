@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
@@ -26,6 +25,7 @@ import '../../warehouse/domain/models/warehouse_gate_entry.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
 import '../../warehouse/presentation/warehouse_grn_create_page.dart';
 import 'count_sheet_gate_out.dart';
+import '../../../core/ui/formatters.dart';
 
 class GateEntryDetailPage extends ConsumerWidget {
   final String entryId;
@@ -153,7 +153,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(_grnExempt ? Icons.undo : Icons.block, size: 18),
+                : Icon(_grnExempt ? Icons.undo : Icons.block, size: 20),
             label: Text(_grnExempt
                 ? 'Remove "Not for Cytiva"'
                 : 'Mark as Not for Cytiva'),
@@ -260,7 +260,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
 
   String _formatDate(DateTime? dt) {
     if (dt == null) return 'N/A';
-    return DateFormat('dd MMM yyyy  •  hh:mm a').format(dt.toLocal());
+    return AppDates.full.format(dt.toLocal());
   }
 
   Color _statusColor(String status) {
@@ -404,7 +404,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                     child: Icon(
                       isGateIn ? Icons.login : Icons.logout,
                       color: Colors.white,
-                      size: 22,
+                      size: 24,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -581,7 +581,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
+          Icon(icon, size: 16, color: color),
           const SizedBox(width: 6),
           Text(
             label,
@@ -694,7 +694,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
             ),
             child: Icon(
               Icons.category_outlined,
-              size: 14,
+              size: 16,
               color: Theme.of(context).colorScheme.primary,
             ),
           ),
@@ -772,7 +772,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () => _openEditPage(context, entry),
-                icon: const Icon(Icons.edit_outlined, size: 18),
+                icon: const Icon(Icons.edit_outlined, size: 20),
                 label: const Text('Edit Entry'),
               ),
             ),
@@ -795,7 +795,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                           .read(gateEntryControllerProvider.notifier)
                           .verifyEntry(entry.id),
                     ),
-                    icon: const Icon(Icons.verified_outlined, size: 18),
+                    icon: const Icon(Icons.verified_outlined, size: 20),
                     label: const Text('Verify'),
                   ),
                 ),
@@ -812,7 +812,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                           .read(gateEntryControllerProvider.notifier)
                           .approveEntry(entry.id),
                     ),
-                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    icon: const Icon(Icons.check_circle_outline, size: 20),
                     label: const Text('Approve'),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.green,
@@ -833,7 +833,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                           .read(gateEntryControllerProvider.notifier)
                           .closeEntry(entry.id),
                     ),
-                    icon: const Icon(Icons.lock_outline, size: 18),
+                    icon: const Icon(Icons.lock_outline, size: 20),
                     label: const Text('Close'),
                   ),
                 ),
@@ -847,7 +847,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: () => _gateOutWithRemarks(context, entry),
-                icon: const Icon(Icons.logout, size: 18),
+                icon: const Icon(Icons.logout, size: 20),
                 // Gate out is per count sheet: the whole vehicle leaves.
                 label: Text((entry.countSheetNo ?? '').isNotEmpty
                     ? 'Gate Out Vehicle (Count Sheet ${entry.countSheetNo})'
@@ -864,7 +864,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () => _deleteEntry(entry),
-                icon: const Icon(Icons.delete_outline, size: 18),
+                icon: const Icon(Icons.delete_outline, size: 20),
                 label: const Text('Delete Entry'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.error,
@@ -903,7 +903,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded,
+        icon: const Icon(Icons.warning_amber_outlined,
             color: Colors.red, size: 32),
         title: const Text('Long unloading time'),
         content: Column(
@@ -1814,7 +1814,7 @@ class _WarehouseGateEntryDetailViewState
 
   String _formatDate(DateTime? dt) {
     if (dt == null) return 'N/A';
-    return DateFormat('MMM dd, yyyy | HH:mm').format(dt);
+    return AppDates.full.format(dt);
   }
 }
 

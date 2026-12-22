@@ -10,6 +10,7 @@ import '../../reports/domain/services/report_export_service.dart';
 import '../data/stock_repository.dart';
 import '../domain/stock_report.dart';
 import 'stock_widgets.dart';
+import '../../../core/ui/formatters.dart';
 
 /// Stock reports (managers and admins): what came in, what was dispatched,
 /// and the balance as of a date. Preview here, download as Excel or PDF.
@@ -23,7 +24,7 @@ class StockReportsPage extends ConsumerStatefulWidget {
 
 class _StockReportsPageState extends ConsumerState<StockReportsPage> {
   static const _previewRows = 100;
-  static final _day = DateFormat('dd MMM yyyy');
+  static final _day = AppDates.date;
   static final _fileDay = DateFormat('dd-MM-yyyy');
 
   final _export = ReportExportService();
@@ -245,7 +246,7 @@ class _StockReportsPageState extends ConsumerState<StockReportsPage> {
             children: [
               OutlinedButton.icon(
                 onPressed: _kind.usesRange ? _pickRange : _pickAsOf,
-                icon: const Icon(Icons.date_range, size: 18),
+                icon: const Icon(Icons.date_range, size: 20),
                 label: Text(_period),
               ),
               if (!_kind.usesRange)
@@ -287,13 +288,13 @@ class _StockReportsPageState extends ConsumerState<StockReportsPage> {
               ),
               FilledButton.icon(
                 onPressed: result == null || rows.isEmpty || _exporting ? null : _exportExcel,
-                icon: const Icon(Icons.table_view_rounded, size: 18),
+                icon: const Icon(Icons.table_view_outlined, size: 20),
                 label: const Text('Excel'),
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: result == null || rows.isEmpty || _exporting ? null : _exportPdf,
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
                 label: const Text('PDF'),
               ),
             ],

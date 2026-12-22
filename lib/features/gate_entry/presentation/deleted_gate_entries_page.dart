@@ -12,6 +12,7 @@ import '../../../core/ui/widgets/theme_toggle_button.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../data/gate_entry_repository_impl.dart';
 import '../domain/models/deleted_gate_entry.dart';
+import '../../../core/ui/formatters.dart';
 
 /// Admin only: gate entries that were deleted, with who deleted them, when
 /// and why. Read-only — a deleted entry cannot be restored from here.
@@ -108,7 +109,7 @@ class _DeletedGateEntriesPageState
           IconButton(
             tooltip: 'Refresh',
             onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_outlined),
           ),
           const ThemeToggleButton(),
           const SizedBox(width: 8),
@@ -121,9 +122,8 @@ class _DeletedGateEntriesPageState
               mob ? 16 : 24, 16, mob ? 16 : 24, mob ? 96 : 24),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SectionHeader(
-              title: 'Deleted Gate Entries',
-              subtitle: result == null
+            PageSummary(
+              text: result == null
                   ? 'Entries removed by an admin, with the reason given.'
                   : '${result.total} deleted '
                       '${result.total == 1 ? 'entry' : 'entries'} — '
@@ -207,7 +207,7 @@ class _DeletedGateEntriesPageState
   }
 }
 
-final _dateTime = DateFormat('dd MMM yyyy, hh:mm a');
+final _dateTime = AppDates.full;
 String _fmt(DateTime? at) => at == null ? '—' : _dateTime.format(at.toLocal());
 
 String _statusLabel(String? status) {
@@ -290,7 +290,7 @@ class _DeletedEntryCard extends StatelessWidget {
               if (entry.vehicleNo != null)
                 _Fact(icon: Icons.local_shipping_outlined, text: entry.vehicleNo!),
               _Fact(
-                  icon: Icons.login_rounded,
+                  icon: Icons.login_outlined,
                   text: '${entry.gateDirection} · ${_fmt(entry.gateTimestamp)}'),
             ],
           ),
@@ -461,7 +461,7 @@ class _Fact extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: muted),
+        Icon(icon, size: 16, color: muted),
         const SizedBox(width: 4),
         Flexible(
           child: Text(text,

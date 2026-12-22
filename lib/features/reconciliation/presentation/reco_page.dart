@@ -28,13 +28,14 @@ import '../../warehouse/presentation/controllers/warehouse_reconciliation_list_c
 import '../../../core/ui/widgets/filter_bar.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
 import '../../../core/ui/widgets/skeleton_loader.dart';
+import '../../../core/ui/formatters.dart';
 
 // Shared DateFormat instances. Constructing DateFormat is expensive (it
 // parses the pattern + allocates intl symbols), so reusing one instance
 // across every row save ~10-40µs/row and a noticeable chunk of frame time
 // on large tables.
-final DateFormat _kListDateFormat = DateFormat('MMM dd, yyyy - hh:mm a');
-final DateFormat _kShortDateFormat = DateFormat('MMM dd, yyyy');
+final DateFormat _kListDateFormat = AppDates.full;
+final DateFormat _kShortDateFormat = AppDates.date;
 
 class RecoPage extends ConsumerWidget {
   const RecoPage({super.key});
@@ -81,6 +82,7 @@ class _RecoOperationsView extends ConsumerWidget {
               label: const Text('Import SAP GRNs'),
             ),
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () =>
                 ref.read(recoListControllerProvider.notifier).refresh(),
@@ -180,7 +182,7 @@ class _RecoOperationsView extends ConsumerWidget {
       return Icons.check_circle;
     }
     if (key.contains('quantity') && key.contains('mismatch')) {
-      return Icons.warning_amber_rounded;
+      return Icons.warning_amber_outlined;
     }
     if (key.contains('pending') ||
         key.contains('not_posted') ||
@@ -654,9 +656,10 @@ class __WarehouseReconciliationViewState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reconciliation Review'),
+        title: const Text('Reconciliation'),
         actions: [
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () async {
               await ref
@@ -898,10 +901,15 @@ class __WarehouseReconciliationViewState
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: accent, size: 20),
+            child: Icon(icon,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -983,7 +991,7 @@ class __WarehouseReconciliationViewState
             controller: _searchController,
             decoration: InputDecoration(
               labelText: 'Search challan, gate entry no, GRN, reason, status',
-              prefixIcon: const Icon(Icons.search, size: 18),
+              prefixIcon: const Icon(Icons.search, size: 20),
               suffixIcon: _isSearching
                   ? const Padding(
                       padding: EdgeInsets.all(10),
@@ -995,7 +1003,7 @@ class __WarehouseReconciliationViewState
                     )
                   : (_searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close, size: 18),
+                          icon: const Icon(Icons.close, size: 20),
                           tooltip: 'Clear search',
                           onPressed: () => _onSearchChanged(''),
                         )
@@ -1392,7 +1400,7 @@ class __WarehouseReconciliationViewState
       case 'grn_not_posted':
         return Icons.hourglass_empty;
       case 'quantity_mismatch':
-        return Icons.warning_amber_rounded;
+        return Icons.warning_amber_outlined;
       case 'duplicate_grn':
         return Icons.copy_all;
       case 'wrong_po_material':
@@ -1436,7 +1444,7 @@ class __WarehouseReconciliationViewState
         children: [
           Icon(
             Icons.info_outline,
-            size: 18,
+            size: 20,
             color: Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(width: 8),

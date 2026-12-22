@@ -20,8 +20,9 @@ import '../../stock/data/stock_repository.dart';
 import '../../stock/domain/stock_models.dart';
 import '../../stock/presentation/stock_sheet_page.dart';
 import '../../stock/presentation/stock_widgets.dart';
+import '../../../core/ui/formatters.dart';
 
-final _dateTime = DateFormat('dd MMM yyyy, hh:mm a');
+final _dateTime = AppDates.full;
 String _fmt(DateTime? at) => at == null ? '—' : _dateTime.format(at.toLocal());
 
 final _qty = NumberFormat('#,##0.###');
@@ -144,7 +145,7 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
           IconButton(
             tooltip: 'Refresh',
             onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_outlined),
           ),
           const SizedBox(width: 8),
         ],
@@ -156,9 +157,8 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
               mob ? 16 : 24, 16, mob ? 16 : 24, mob ? 96 : 24),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SectionHeader(
-              title: 'Count Sheets',
-              subtitle: result == null
+            PageSummary(
+              text: result == null
                   ? 'One count sheet per vehicle, with all of its invoices.'
                   : '${result.total} count sheet${result.total == 1 ? '' : 's'}'
                       ' — one per vehicle, with all of its invoices.',
@@ -340,7 +340,7 @@ class _CountSheetCard extends StatelessWidget {
               if (sheet.vendorNames != null)
                 _Fact(icon: Icons.store_outlined, text: sheet.vendorNames!),
               _Fact(
-                  icon: Icons.login_rounded,
+                  icon: Icons.login_outlined,
                   text: '${sheet.gateDirection} · ${_fmt(sheet.gateTimestamp)}'),
             ],
           ),
@@ -374,7 +374,7 @@ class _CountSheetCard extends StatelessWidget {
                 ),
                 TextButton.icon(
                   onPressed: onStock,
-                  icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                  icon: const Icon(Icons.inventory_2_outlined, size: 20),
                   label: const Text('Stock'),
                 ),
               ],
@@ -507,12 +507,12 @@ class _CountSheetDetailPageState extends ConsumerState<CountSheetDetailPage> {
             isMobile(context)
                 ? IconButton(
                     tooltip: 'Add invoice to this count sheet',
-                    icon: const Icon(Icons.post_add_rounded),
+                    icon: const Icon(Icons.post_add_outlined),
                     onPressed: _addInvoice,
                   )
                 : TextButton.icon(
                     onPressed: _addInvoice,
-                    icon: const Icon(Icons.post_add_rounded, size: 18),
+                    icon: const Icon(Icons.post_add_outlined, size: 20),
                     label: const Text('Add Invoice'),
                   ),
           // The Receipt and Put Away Sheet for this vehicle.
@@ -534,7 +534,7 @@ class _CountSheetDetailPageState extends ConsumerState<CountSheetDetailPage> {
                     onPressed: () => viewCountSheet(
                         context, ref, widget.countSheetNo,
                         entries: _entries),
-                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
                     label: const Text('View'),
                   ),
             isMobile(context)
@@ -549,14 +549,14 @@ class _CountSheetDetailPageState extends ConsumerState<CountSheetDetailPage> {
                     onPressed: () => printCountSheet(
                         context, ref, widget.countSheetNo,
                         entries: _entries),
-                    icon: const Icon(Icons.print_outlined, size: 18),
+                    icon: const Icon(Icons.print_outlined, size: 20),
                     label: const Text('Print Count Sheet'),
                   ),
           ],
           IconButton(
             tooltip: 'Refresh',
             onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_outlined),
           ),
           const SizedBox(width: 8),
         ],
@@ -654,7 +654,7 @@ class _GateOutVehicleButton extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: expanded ? 14 : 10),
       ),
       onPressed: onPressed,
-      icon: const Icon(Icons.logout_rounded, size: 18),
+      icon: const Icon(Icons.logout_outlined, size: 20),
       label: Text(label),
     );
     return expanded ? SizedBox(width: double.infinity, child: button) : button;
@@ -877,7 +877,7 @@ class _Fact extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: muted),
+        Icon(icon, size: 16, color: muted),
         const SizedBox(width: 4),
         Flexible(
           child: Text(text,

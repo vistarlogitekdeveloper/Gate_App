@@ -96,7 +96,7 @@ class _DeleteGateEntryDialogState extends State<_DeleteGateEntryDialog> {
           onPressed: _valid
               ? () => Navigator.of(context).pop(_reason.text.trim())
               : null,
-          icon: const Icon(Icons.delete_outline, size: 18),
+          icon: const Icon(Icons.delete_outline, size: 20),
           label: const Text('Delete'),
         ),
       ],

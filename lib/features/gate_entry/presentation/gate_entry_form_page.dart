@@ -32,6 +32,8 @@ import 'widgets/search_picker_dialog.dart';
 import 'count_sheet_print.dart';
 import '../../vehicle_reports/data/vehicle_report_repository.dart';
 import '../../vehicle_reports/domain/vehicle_report.dart';
+import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/unsaved_changes_guard.dart';
 
 /// Another vendor whose goods came on the same vehicle (one count sheet).
 /// Its POs / materials feed the invoice rows that belong to it.
@@ -162,6 +164,9 @@ class GateEntryFormPage extends ConsumerStatefulWidget {
 
 class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   final _formKey = GlobalKey<FormState>();
+
+  /// Something was typed, picked or scanned: leaving asks first.
+  bool _touched = false;
 
   final List<_ChallanFieldState> _challanFields = [];
   final _vendorCodeCtrl = TextEditingController();
@@ -425,8 +430,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     final at = r.reportedAt;
     final when = at == null
         ? ''
-        : '${DateFormat('hh:mm a').format(at)}'
-            '${DateUtils.isSameDay(at, DateTime.now()) ? '' : ', ${DateFormat('dd MMM').format(at)}'}';
+        : '${AppDates.time.format(at)}'
+            '${DateUtils.isSameDay(at, DateTime.now()) ? '' : ', ${AppDates.day.format(at)}'}';
     final needsFill = _driverContactCtrl.text.trim().isEmpty ||
         (_vendorCtrl.text.trim().isEmpty && (r.vendorName ?? '').isNotEmpty);
     return Container(
@@ -440,7 +445,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.schedule_rounded, color: green),
+          const Icon(Icons.schedule_outlined, color: green),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -569,7 +574,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
           if (!isEdit && !appending && _countSheet == null && !_reservingCountSheet)
             TextButton.icon(
               onPressed: _reserveCountSheet,
-              icon: const Icon(Icons.refresh, size: 18),
+              icon: const Icon(Icons.refresh, size: 20),
               label: const Text('Retry'),
             ),
         ],
@@ -1448,7 +1453,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
           labelText: 'Gate Entry Date & Time',
           prefixIcon: const Icon(Icons.history),
           helperText: at == null
-              ? 'Admin only. Set this to record a vehicle that arrived earlier.'
+              ? 'Set this to record a vehicle that arrived earlier.'
               : 'Backdated entry — this is what reports and TAT will use.',
           helperMaxLines: 2,
         ),
@@ -1458,7 +1463,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
               child: Text(
                 at == null
                     ? 'Now (current date & time)'
-                    : DateFormat('dd MMM yyyy  •  hh:mm a').format(at),
+                    : AppDates.full.format(at),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: at == null ? FontWeight.normal : FontWeight.w600,
                 ),
@@ -1466,13 +1471,13 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
             ),
             TextButton.icon(
               onPressed: _pickBackdatedAt,
-              icon: const Icon(Icons.edit_calendar, size: 18),
+              icon: const Icon(Icons.edit_calendar, size: 20),
               label: const Text('Change'),
             ),
             if (at != null)
               IconButton(
                 tooltip: 'Use current date & time',
-                icon: const Icon(Icons.close, size: 18),
+                icon: const Icon(Icons.close, size: 20),
                 onPressed: () => setState(() => _backdatedAt = null),
               ),
           ],
@@ -1969,7 +1974,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                 onPressed: () => _openDuplicateEntryDetail(
                   _challanFields[i].duplicateGateEntryId!,
                 ),
-                icon: const Icon(Icons.open_in_new, size: 18),
+                icon: const Icon(Icons.open_in_new, size: 20),
                 label: Text(
                   'View existing entry${_challanFields[i].duplicateGateEntryNo?.isNotEmpty == true ? ' (${_challanFields[i].duplicateGateEntryNo!})' : ''}',
                 ),
@@ -2165,7 +2170,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.storefront_outlined, size: 18),
+                        : const Icon(Icons.storefront_outlined, size: 20),
                     label: Text(v.label),
                     onDeleted: () => _removeExtraVendor(v),
                     deleteButtonTooltipMessage: 'Remove this vendor',
@@ -2197,7 +2202,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
       padding: const EdgeInsets.only(bottom: 16.0, top: 32.0),
       child: Row(
         children: [
-          Icon(icon, color: Theme.of(context).colorScheme.primary, size: 22),
+          Icon(icon, color: Theme.of(context).colorScheme.primary, size: 24),
           const SizedBox(width: 8),
           Text(
             title,
@@ -2242,7 +2247,10 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     final horizontalPadding = compactLayout ? 12.0 : 24.0;
     final cardPadding = compactLayout ? 18.0 : 32.0;
 
-    return Scaffold(
+    return UnsavedChangesGuard(
+      hasChanges: _touched && !isLoading,
+      title: widget.initialEntry != null ? 'Discard your changes?' : 'Discard this entry?',
+      child: Scaffold(
       appBar: AppBar(
         title: Text(widget.initialEntry != null
             ? 'Edit Gate Entry'
@@ -2300,6 +2308,9 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                 padding: EdgeInsets.all(cardPadding),
                 child: Form(
                   key: _formKey,
+                  onChanged: () {
+                    if (!_touched) setState(() => _touched = true);
+                  },
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2439,7 +2450,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                                 ),
                                 subtitle: Text(suggestion.vendorCode),
                                 trailing: const Icon(Icons.arrow_forward_ios,
-                                    size: 14),
+                                    size: 16),
                                 onTap: () async {
                                   // Mark as selecting to prevent focus loss from clearing suggestions
                                   _isSelectingVendor = true;
@@ -2669,6 +2680,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                                     ),
                                   ),
                                   IconButton(
+                                    tooltip: 'Close',
                                     icon: const Icon(Icons.close,
                                         color: Colors.red),
                                     onPressed: () {
@@ -2701,6 +2713,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         ),
       ),
       ),
+    ),
     );
   }
 
@@ -2943,6 +2956,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   /// form's own validation, which is what catches a duplicate challan or a
   /// vendor code that no longer resolves.
   void _applyScannedValues(Map<String, dynamic> values) {
+    _touched = true;
     String? str(String key) {
       final v = values[key];
       if (v == null) return null;

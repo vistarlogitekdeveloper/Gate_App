@@ -229,12 +229,12 @@ Future<void> offerCountSheetPrint(
         ),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(ctx).pop('view'),
-          icon: const Icon(Icons.visibility_outlined, size: 18),
+          icon: const Icon(Icons.visibility_outlined, size: 20),
           label: const Text('View'),
         ),
         FilledButton.icon(
           onPressed: () => Navigator.of(ctx).pop('print'),
-          icon: const Icon(Icons.print_outlined, size: 18),
+          icon: const Icon(Icons.print_outlined, size: 20),
           label: const Text('Print Count Sheet'),
         ),
       ],

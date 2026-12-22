@@ -5,6 +5,7 @@ import '../../../../core/ui/widgets/ribbon.dart';
 import '../../data/vendor_repository_impl.dart';
 import '../../domain/models/vendor.dart';
 import '../controllers/vendor_providers.dart';
+import '../../../../core/ui/widgets/unsaved_changes_guard.dart';
 
 /// Shows the add/edit vendor dialog. Returns the created/updated [Vendor] when
 /// the form is saved successfully, or `null` if the user cancelled.
@@ -108,7 +109,13 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
   }
 
   /// setState for the PO section (built in an extension below).
-  void _update(VoidCallback fn) => setState(fn);
+  /// Something was typed or changed: Cancel / Esc asks before closing.
+  bool _touched = false;
+
+  void _update(VoidCallback fn) => setState(() {
+        _touched = true;
+        fn();
+      });
 
   List<VendorPoRow> _collectPos() => [
         for (final r in _poRows)
@@ -232,7 +239,10 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
     final dialogWidth = mediaWidth < 620 ? mediaWidth - 32 : 560.0;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
 
-    return Dialog(
+    return UnsavedChangesGuard(
+      hasChanges: _touched && !_submitting,
+      title: _isEdit ? 'Discard your changes?' : 'Discard this vendor?',
+      child: Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: dialogWidth, maxHeight: maxHeight),
@@ -240,6 +250,9 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
           child: Form(
             key: _formKey,
+            onChanged: () {
+              if (!_touched) setState(() => _touched = true);
+            },
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,7 +272,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
                       onPressed: _submitting
                           ? null
                           : () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(Icons.close_outlined),
                       tooltip: 'Close',
                     ),
                   ],
@@ -329,7 +342,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
                   value: _isActive,
                   onChanged: _submitting
                       ? null
-                      : (v) => setState(() => _isActive = v),
+                      : (v) => _update(() => _isActive = v),
                   title: Text(
                     'Active',
                     style: theme.textTheme.bodyMedium
@@ -353,7 +366,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
                       child: OutlinedButton(
                         onPressed: _submitting
                             ? null
-                            : () => Navigator.of(context).pop(),
+                            : () => Navigator.of(context).maybePop(),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
@@ -368,7 +381,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
                       child: RibbonButton(
                         label: _isEdit ? 'Save Changes' : 'Add Vendor',
                         icon: _isEdit
-                            ? Icons.save_rounded
+                            ? Icons.save_outlined
                             : Icons.add_circle_outline,
                         loading: _submitting,
                         fullWidth: true,
@@ -382,6 +395,7 @@ class _VendorFormDialogState extends ConsumerState<VendorFormDialog> {
           ),
         ),
       ),
+    ),
     );
   }
 }
