@@ -153,63 +153,96 @@ class AppScaffold extends ConsumerWidget {
       extendBody: true,
       body: VistarBackground(child: SafeArea(bottom: false, child: child)),
       bottomNavigationBar: _MobileNavBar(
-        selectedIndex: navigationIndex,
-        showReconciliation: showReconciliation,
-        showReports: showReports,
-        showVendorMaster: showVendorMaster,
-        showDeletedEntries: showDeletedEntries,
-        showTracking: trackingOn,
-        showStock: stockOn,
-        onSelected: (i) => onSelect(visibleIndexes[i]),
+        // Count Sheets belongs to Gate Entry on a phone (its button lives there).
+        items: [
+          ...visibleIndexes,
+          if (perms.can('screens.supervisor')) 10,
+          if (perms.can('screens.put_away')) 11,
+          if (showUsers) 12,
+          if (showRoles) 13,
+        ],
+        current: selectedIndex == 6 ? 1 : selectedIndex,
+        onSelect: onSelect,
       ),
     );
   }
 }
 
 /// Menu items by index: (icon, selected icon, sidebar label, bottom-bar label).
+/// Every screen of the shell: icon, selected icon, sidebar label, short
+/// label (phone).
 const navItems = <int, (IconData, IconData, String, String)>{
+  0: (Icons.dashboard_outlined, Icons.dashboard_rounded, 'Dashboard', 'Dashboard'),
+  1: (Icons.local_shipping_outlined, Icons.local_shipping_rounded, 'Gate Entry', 'Gate Entry'),
+  2: (Icons.rule_folder_outlined, Icons.rule_folder_rounded, 'Reconciliation', 'Reco'),
+  3: (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Reports', 'Reports'),
+  4: (Icons.store_outlined, Icons.store_rounded, 'Vendor Master', 'Vendors'),
+  5: (Icons.delete_sweep_outlined, Icons.delete_sweep_rounded, 'Deleted Entries', 'Deleted'),
+  6: (Icons.fact_check_outlined, Icons.fact_check_rounded, 'Count Sheets', 'Count Sheets'),
+  7: (Icons.departure_board_outlined, Icons.departure_board_rounded, 'Vehicles at Gate', 'At Gate'),
   8: (Icons.route_outlined, Icons.route_rounded, 'Vehicle Tracking', 'Trips'),
+  9: (Icons.inventory_2_outlined, Icons.inventory_2_rounded, 'Stock', 'Stock'),
   10: (Icons.fact_check_outlined, Icons.fact_check_rounded, 'Dock & Check', 'Dock & Check'),
   11: (Icons.shelves, Icons.shelves, 'Put Away', 'Put Away'),
+  12: (Icons.manage_accounts_outlined, Icons.manage_accounts_rounded, 'Users', 'Users'),
+  13: (Icons.admin_panel_settings_outlined, Icons.admin_panel_settings_rounded, 'Roles & access', 'Roles'),
 };
 
+/// Phone bottom bar: at most 5 items, every one labelled. With more screens
+/// than that, the first 4 stay and the rest go under "More" (a list with
+/// their full names).
 class _MobileNavBar extends StatelessWidget {
-  final int selectedIndex;
-  final bool showReconciliation;
-  final bool showReports;
-  final bool showVendorMaster;
-  final bool showDeletedEntries;
-  final bool showTracking;
-  final bool showStock;
-  final ValueChanged<int> onSelected;
+  final List<int> items;
+  final int current;
+  final void Function(int index) onSelect;
 
-  const _MobileNavBar({
-    required this.selectedIndex,
-    required this.showReconciliation,
-    required this.showReports,
-    required this.showVendorMaster,
-    required this.showDeletedEntries,
-    required this.showTracking,
-    required this.showStock,
-    required this.onSelected,
-  });
+  const _MobileNavBar({required this.items, required this.current, required this.onSelect});
 
-  int get _itemCount =>
-      3 +
-      [showTracking, showStock, showReconciliation, showReports, showVendorMaster, showDeletedEntries]
-          .where((shown) => shown)
-          .length;
+  static const _max = 5;
+
+  Future<void> _more(BuildContext context, List<int> rest) async {
+    final theme = Theme.of(context);
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 8),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('More', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            ),
+            for (final i in rest)
+              ListTile(
+                leading: Icon(i == current ? navItems[i]!.$2 : navItems[i]!.$1),
+                title: Text(navItems[i]!.$3),
+                selected: i == current,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(ctx).pop(i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) onSelect(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final overflow = items.length > _max;
+    final primary = overflow ? items.take(_max - 1).toList() : items;
+    final rest = overflow ? items.skip(_max - 1).toList() : const <int>[];
+    var selected = primary.indexOf(current);
+    if (selected < 0) selected = rest.contains(current) ? primary.length : 0;
+
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        border: Border(
-          top: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
+        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.06),
@@ -221,67 +254,25 @@ class _MobileNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onSelected,
-          // An admin's bar holds up to 8 items: then only the selected one
-          // shows its label, so the rest do not wrap.
-          labelBehavior: _itemCount > 6
-              ? NavigationDestinationLabelBehavior.onlyShowSelected
-              : NavigationDestinationLabelBehavior.alwaysShow,
+          selectedIndex: selected,
+          onDestinationSelected: (i) => i < primary.length ? onSelect(primary[i]) : _more(context, rest),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          height: 68,
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           indicatorColor: VistarTokens.pink.withValues(alpha: 0.16),
           destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard_rounded),
-              label: 'Dashboard',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.local_shipping_outlined),
-              selectedIcon: Icon(Icons.local_shipping_rounded),
-              label: 'Gate Entry',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.departure_board_outlined),
-              selectedIcon: Icon(Icons.departure_board_rounded),
-              label: 'At Gate',
-            ),
-            if (showTracking)
-              const NavigationDestination(
-                icon: Icon(Icons.route_outlined),
-                selectedIcon: Icon(Icons.route_rounded),
-                label: 'Trips',
+            for (final i in primary)
+              NavigationDestination(
+                icon: Icon(navItems[i]!.$1),
+                selectedIcon: Icon(navItems[i]!.$2),
+                label: navItems[i]!.$4,
               ),
-            if (showStock)
+            if (overflow)
               const NavigationDestination(
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2_rounded),
-                label: 'Stock',
-              ),
-            if (showReconciliation)
-              const NavigationDestination(
-                icon: Icon(Icons.rule_folder_outlined),
-                selectedIcon: Icon(Icons.rule_folder_rounded),
-                label: 'Reco',
-              ),
-            if (showReports)
-              const NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart_rounded),
-                label: 'Reports',
-              ),
-            if (showVendorMaster)
-              const NavigationDestination(
-                icon: Icon(Icons.store_outlined),
-                selectedIcon: Icon(Icons.store_rounded),
-                label: 'Vendors',
-              ),
-            if (showDeletedEntries)
-              const NavigationDestination(
-                icon: Icon(Icons.delete_sweep_outlined),
-                selectedIcon: Icon(Icons.delete_sweep_rounded),
-                label: 'Deleted',
+                icon: Icon(Icons.menu_rounded),
+                selectedIcon: Icon(Icons.menu_open_rounded),
+                label: 'More',
               ),
           ],
         ),

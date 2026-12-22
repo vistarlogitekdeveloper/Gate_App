@@ -95,7 +95,7 @@ class DashboardPage extends ConsumerWidget {
             ],
           ),
           actions: [
-            if (perms.can('vendor_master.view'))
+            if (!isMobile(context) && perms.can('vendor_master.view'))
               TextButton.icon(
                 onPressed: () => context.go('/app/vendor-master'),
                 icon: const Icon(Icons.store_rounded),
@@ -103,16 +103,16 @@ class DashboardPage extends ConsumerWidget {
                   isMobile(context) ? '' : 'Vendors',
                 ),
               ),
-            // Users: every login and a new password (admin only). On a
-            // phone the bottom bar has no room, so it is here.
-            if (perms.can('admin.users'))
+            // Vendors, Users, Roles: on a phone they are under More in the
+            // bottom bar instead.
+            if (!isMobile(context) && perms.can('admin.users'))
               TextButton.icon(
                 onPressed: () => context.go('/app/users'),
                 icon: const Icon(Icons.manage_accounts_rounded),
                 label: Text(isMobile(context) ? '' : 'Users'),
               ),
             // Roles & access: what each role may do (admin).
-            if (perms.can('admin.roles'))
+            if (!isMobile(context) && perms.can('admin.roles'))
               TextButton.icon(
                 onPressed: () => context.go('/app/roles'),
                 icon: const Icon(Icons.admin_panel_settings_rounded),
