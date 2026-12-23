@@ -15,6 +15,8 @@ import '../../features/reconciliation/presentation/reco_page.dart';
 import '../../features/reports/presentation/reports_page.dart';
 import '../../features/vendor/presentation/vendor_master_page.dart';
 import '../../features/admin_users/presentation/users_page.dart';
+import '../../features/approvals/presentation/approvals_page.dart';
+import '../../features/approvals/presentation/blocked_materials_page.dart';
 import '../../features/admin_roles/presentation/roles_page.dart';
 import '../ui/widgets/no_access_page.dart';
 import '../auth/session_controller.dart';
@@ -79,7 +81,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!perms.can('screens.gate')) {
         final own = (loc.startsWith('/app/supervisor') && perms.can('screens.supervisor')) ||
             (loc.startsWith('/app/put-away') && perms.can('screens.put_away')) ||
-            (loc.startsWith('/app/trips') && perms.can('vehicle_tracking.view'));
+            (loc.startsWith('/app/trips') && perms.can('vehicle_tracking.view')) ||
+            (loc == '/app/approvals' && perms.can('gate_entry.release_blocked'));
         return own ? null : home;
       }
       final allowed = switch (loc) {
@@ -91,6 +94,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         '/app/deleted-gate-entries' => perms.can('gate_entry.deleted_view'),
         '/app/users' => perms.can('admin.users'),
         '/app/roles' => perms.can('admin.roles'),
+        '/app/approvals' => perms.canAny(const ['gate_entry.create', 'gate_entry.release_blocked']),
+        '/app/blocked-materials' => perms.can('gate_entry.blocked_list'),
         _ => true,
       };
       if (!allowed) return '/app/dashboard';
@@ -151,6 +156,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                   break;
                 case 13:
                   context.go('/app/roles');
+                  break;
+                case 14:
+                  context.go('/app/approvals');
+                  break;
+                case 15:
+                  context.go('/app/blocked-materials');
                   break;
               }
             },
@@ -217,6 +228,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/app/roles',
             builder: (context, state) => const RolesPage(),
           ),
+          // Entries with a blocked material, and the list of those materials.
+          GoRoute(
+            path: '/app/approvals',
+            builder: (context, state) => const ApprovalsPage(),
+          ),
+          GoRoute(
+            path: '/app/blocked-materials',
+            builder: (context, state) => const BlockedMaterialsPage(),
+          ),
           // Someone whose role has no screen at all.
           GoRoute(
             path: '/app/no-access',
@@ -242,6 +262,8 @@ int _indexFromLocation(String location) {
   if (location.startsWith('/app/put-away')) return 11;
   if (location.startsWith('/app/users')) return 12;
   if (location.startsWith('/app/roles')) return 13;
+  if (location.startsWith('/app/approvals')) return 14;
+  if (location.startsWith('/app/blocked-materials')) return 15;
   return 0;
 }
 

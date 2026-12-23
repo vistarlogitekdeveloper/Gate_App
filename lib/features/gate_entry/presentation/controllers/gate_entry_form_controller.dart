@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'gate_entry_controller.dart';
 import '../../../../core/auth/session_controller.dart';
 import '../../../../core/auth/session_state.dart';
+import '../../../approvals/data/approvals_repository.dart';
 import '../../../reports/data/audit_repository_impl.dart';
 import '../../data/gate_entry_repository_impl.dart';
 import '../../data/dto/create_gate_entry_request.dart';
@@ -117,9 +118,31 @@ class GateEntryFormController extends AsyncNotifier<void> {
               _normalizeOptionalString(params['vehicle_report_id']),
         );
 
-        final created = await ref
-            .read(gateEntryControllerProvider.notifier)
-            .createEntry(request);
+        final GateEntry? created;
+        try {
+          created = await ref
+              .read(gateEntryControllerProvider.notifier)
+              .createEntry(request);
+        } on EntryHeldForApproval catch (held) {
+          // Waits for the admin: the photo goes with it.
+          final hasPhoto = attachmentFileName != null &&
+              attachmentFileName.isNotEmpty &&
+              (attachmentPath != null || bytes != null);
+          var photoFailed = false;
+          if (hasPhoto) {
+            try {
+              await ref.read(approvalsRepositoryProvider).uploadAttachment(
+                  held.heldEntryId,
+                  fileName: attachmentFileName,
+                  filePath: attachmentPath,
+                  bytes: bytes);
+            } catch (_) {
+              photoFailed = true;
+            }
+          }
+          throw EntryHeldForApproval(held.heldEntryId, held.materials,
+              photoFailed: photoFailed);
+        }
 
         if (created == null) {
           // Surface what the server actually said. createEntry() stores the
@@ -137,14 +160,15 @@ class GateEntryFormController extends AsyncNotifier<void> {
                 : 'Failed to create gate entry',
           );
         }
-        createdEntry = created;
+        final saved = created;
+        createdEntry = saved;
 
         if (attachmentFileName != null &&
             attachmentFileName.isNotEmpty &&
             (attachmentPath != null || bytes != null) &&
-            created.id.isNotEmpty) {
+            saved.id.isNotEmpty) {
           await _runNonCritical(() => _handleAttachment(
-              created.id, attachmentFileName, attachmentPath, bytes));
+              saved.id, attachmentFileName, attachmentPath, bytes));
         }
 
         _fireAndForget(() => ref.read(auditRepositoryProvider).logAction(
@@ -161,6 +185,10 @@ class GateEntryFormController extends AsyncNotifier<void> {
       );
       state = const AsyncData(null);
       return isUpdate ? null : createdEntry;
+    } on EntryHeldForApproval {
+      state = const AsyncData(null);
+      _fireAndForget(() => ref.read(approvalStatusProvider.notifier).refresh());
+      rethrow;
     } catch (e, st) {
       state = AsyncError(e, st);
       rethrow;

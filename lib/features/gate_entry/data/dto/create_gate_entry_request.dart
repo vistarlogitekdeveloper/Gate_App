@@ -149,6 +149,9 @@ class CreateGateEntryRequest {
       'gateMovement': gateMovement,
       'vendorCode': vendorCode,
       'vendorName': vendorName,
+      // This app shows an entry held for the admin's approval (blocked
+      // material); without this the server answers with an error instead.
+      'acceptsHold': true,
     };
 
     // Omitted entirely unless an admin picked a date — the server treats a
