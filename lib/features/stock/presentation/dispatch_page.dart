@@ -173,7 +173,7 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
             const SizedBox(height: 8),
             for (final l in _lines)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: VistarCard(
                   padding: const EdgeInsets.all(12),
                   child: Row(
@@ -203,7 +203,7 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       if (_tracking)
                         FilledButton.tonalIcon(
                           onPressed: _saving ? null : () => _scanOut(l),
@@ -244,7 +244,7 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
               alignment: Alignment.centerRight,
               child: Text('Total qty ${qtyLabel(_total)}', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Text('Dispatch details', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             pair(

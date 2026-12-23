@@ -301,7 +301,7 @@ class _StockReportsPageState extends ConsumerState<StockReportsPage> {
           ),
           if (result?.truncated ?? false)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: 8),
               child: Text(
                 'Only the first ${result!.maxRows} rows are included. Choose fewer dates or search to narrow it.',
                 style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.w600),

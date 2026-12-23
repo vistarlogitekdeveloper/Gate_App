@@ -20,7 +20,7 @@ class StockTotalsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     Widget cell(String label, double v, Color c) => Padding(
-          padding: const EdgeInsets.only(right: 14),
+          padding: const EdgeInsets.only(right: 16),
           child: Text.rich(TextSpan(children: [
             TextSpan(text: '$label ', style: TextStyle(color: muted, fontSize: dense ? 12 : 13)),
             TextSpan(

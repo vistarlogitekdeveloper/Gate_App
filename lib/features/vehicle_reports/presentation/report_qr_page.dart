@@ -32,7 +32,7 @@ Future<Uint8List> buildReportQrPoster({
   } catch (_) {}
 
   pw.Widget step(String n, String text) => pw.Padding(
-        padding: const pw.EdgeInsets.symmetric(vertical: 5),
+        padding: const pw.EdgeInsets.symmetric(vertical: 4),
         child: pw.Row(children: [
           pw.Container(
             width: 26,
@@ -56,18 +56,18 @@ Future<Uint8List> buildReportQrPoster({
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
         if (logo != null) pw.Image(logo, height: 54),
-        pw.SizedBox(height: 10),
+        pw.SizedBox(height: 12),
         pw.Container(height: 4, decoration: const pw.BoxDecoration(
             gradient: pw.LinearGradient(colors: [purple, pink]))),
-        pw.SizedBox(height: 22),
+        pw.SizedBox(height: 24),
         pw.Text('VEHICLE REPORTING',
             style: pw.TextStyle(fontSize: 30, fontWeight: pw.FontWeight.bold, color: purple, letterSpacing: 2)),
-        pw.SizedBox(height: 6),
+        pw.SizedBox(height: 8),
         pw.Text('Drivers: scan this QR code before entering the gate',
             style: const pw.TextStyle(fontSize: 16, color: ink)),
         pw.SizedBox(height: 26),
         pw.Container(
-          padding: const pw.EdgeInsets.all(18),
+          padding: const pw.EdgeInsets.all(16),
           decoration: pw.BoxDecoration(
             border: pw.Border.all(color: pink, width: 3),
             borderRadius: pw.BorderRadius.circular(18),
@@ -80,7 +80,7 @@ Future<Uint8List> buildReportQrPoster({
             color: ink,
           ),
         ),
-        pw.SizedBox(height: 10),
+        pw.SizedBox(height: 12),
         pw.Text('Open your phone camera and point it at the code',
             style: const pw.TextStyle(fontSize: 12, color: muted)),
         pw.SizedBox(height: 26),

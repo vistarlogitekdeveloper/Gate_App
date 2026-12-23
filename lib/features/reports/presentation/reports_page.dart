@@ -19,6 +19,7 @@ import '../../stock/data/stock_repository.dart';
 import '../../stock/domain/stock_report.dart';
 import '../../stock/presentation/stock_reports_page.dart';
 import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/count_filter_chips.dart';
 
 // Shared once-allocated DateFormat instances. Constructing DateFormat is
 // expensive (pattern parse + intl symbol alloc) — doing it once per row
@@ -802,7 +803,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                           ),
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.all(14.0),
+                          padding: const EdgeInsets.all(16.0),
                           child: _buildPreview(context, isMob, effectiveData),
                         ),
                       ),
@@ -836,7 +837,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         hintText: hint,
         prefixIcon: Icon(icon, size: 20),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       );
     }
@@ -851,7 +852,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14.0),
+        padding: const EdgeInsets.all(16.0),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
@@ -885,8 +886,8 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                         onPressed: _clearSearch,
                         style: OutlinedButton.styleFrom(
                           padding: EdgeInsets.symmetric(
-                            horizontal: tiny ? 8 : 10,
-                            vertical: 10,
+                            horizontal: tiny ? 8 : 12,
+                            vertical: 12,
                           ),
                         ),
                         child: tiny
@@ -899,7 +900,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
@@ -1043,7 +1044,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 ),
           ),
           if (chips.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: chips),
           ],
         ],
@@ -1062,36 +1063,23 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         _selectedReport == 'Vehicle TAT Report') {
       final summary = data.gateEntrySummary;
 
-      // One row of filter chips with their counts. The Gate Entry screen
-      // already shows these numbers as tiles; here they only filter.
-      final filters = <(String, String, int)>[
-        (_reportAllFilter, 'All', summary.total),
-        (_gateInFilter, _gateInFilter, summary.gateIn),
-        (_gateOutFilter, _gateOutFilter, summary.gateOut),
-        (_todayFilter, _todayFilter, summary.today),
-        (_yesterdayFilter, _yesterdayFilter, summary.yesterday),
-        (_thisWeekFilter, _thisWeekFilter, summary.thisWeek),
-        (_thisMonthFilter, _thisMonthFilter, summary.thisMonth),
-      ];
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final (key, label, count) in filters)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text('$label · $count'),
-                  selected: _gateEntryCardFilter == key,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() {
-                    _gateEntryCardFilter = key;
-                    _resetGateEntryPaging();
-                  }),
-                ),
-              ),
-          ],
-        ),
+      // The counts line that filters. The Gate Entry screen already shows
+      // these numbers; here they only filter.
+      return CountFilterChips<String>(
+        filters: [
+          CountFilter(_reportAllFilter, 'All', summary.total),
+          CountFilter(_gateInFilter, _gateInFilter, summary.gateIn),
+          CountFilter(_gateOutFilter, _gateOutFilter, summary.gateOut),
+          CountFilter(_todayFilter, _todayFilter, summary.today),
+          CountFilter(_yesterdayFilter, _yesterdayFilter, summary.yesterday),
+          CountFilter(_thisWeekFilter, _thisWeekFilter, summary.thisWeek),
+          CountFilter(_thisMonthFilter, _thisMonthFilter, summary.thisMonth),
+        ],
+        selected: _gateEntryCardFilter,
+        onSelected: (key) => setState(() {
+          _gateEntryCardFilter = key;
+          _resetGateEntryPaging();
+        }),
       );
     } else if (_selectedReport == 'GRN Reconciliation Report') {
       int matched = 0;
@@ -1198,7 +1186,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         : _pageSizeOptions.first;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
@@ -1353,7 +1341,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             ),
             child: Icon(icon, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1552,8 +1540,8 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         final isGateIn = _isGateEntryGateIn(e);
         final accent = isGateIn ? Colors.indigo : Colors.deepOrange;
         return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
@@ -1583,7 +1571,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                       color: accent,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1610,7 +1598,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   _statusPill(context, e.status),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -1690,7 +1678,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     int maxLines = 1,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: Theme.of(context)
             .colorScheme
@@ -1706,7 +1694,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             size: 16,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1740,7 +1728,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     final color = _statusColor(status);
     final label = _statusLabel(status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
@@ -1985,8 +1973,8 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         final accent = _statusColor(status);
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
@@ -2012,7 +2000,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                     ),
                     child: Icon(Icons.rule_folder_outlined, size: 20, color: accent),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2040,7 +2028,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   _statusPill(context, status),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -2196,8 +2184,8 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         final e = items[index];
         final accent = _statusColor(e.status);
         return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
@@ -2223,7 +2211,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                     ),
                     child: Icon(Icons.error_outline, size: 20, color: accent),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       e.gateEntryNo.isEmpty ? '-' : e.gateEntryNo,
@@ -2237,7 +2225,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   _statusPill(context, e.status),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _reportInfoCell(
                 context,
                 icon: Icons.warning_amber_outlined,

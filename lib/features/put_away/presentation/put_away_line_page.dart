@@ -145,7 +145,7 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
                   child: const Text('Save'),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 flex: 2,
                 child: FilledButton.icon(
@@ -165,7 +165,7 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
         padding: EdgeInsets.fromLTRB(mob ? 12 : 24, 12, mob ? 12 : 24, 24),
         children: [
           VistarCard(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(line.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               Text(
@@ -177,11 +177,11 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
                 ].join(' · '),
                 style: muted,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               PutAwayTotals(qty: line.qty, putAway: line.putAway, balance: line.balance, dense: true),
             ]),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text('Suggested locations', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
           Text(
             s?.lx02At != null
@@ -196,7 +196,7 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
           else if (_suggestError != null)
             Text(_suggestError!, style: TextStyle(color: theme.colorScheme.error))
           else ...[
-            if (s!.note != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(s.note!, style: muted)),
+            if (s!.note != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(s.note!, style: muted)),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final loc in s.locations)
                 ActionChip(
@@ -214,7 +214,7 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
                 ),
             ]),
           ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Row(children: [
             Expanded(
               child: Text('Where it goes', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),

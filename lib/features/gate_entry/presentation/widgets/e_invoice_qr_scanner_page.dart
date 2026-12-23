@@ -130,7 +130,7 @@ class _EInvoiceQrScannerPageState extends State<EInvoiceQrScannerPage> {
                             .titleMedium
                             ?.copyWith(color: Colors.white),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
                         error.errorDetails?.message ?? error.errorCode.name,
                         textAlign: TextAlign.center,
@@ -170,7 +170,7 @@ class _EInvoiceQrScannerPageState extends State<EInvoiceQrScannerPage> {
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 24),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(20),

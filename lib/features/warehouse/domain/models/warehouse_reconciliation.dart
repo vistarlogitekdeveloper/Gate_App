@@ -65,6 +65,20 @@ class WarehouseReconciliationRecord {
   /// Invoice date from the SAP GRN upload (invoiceDate / Document Date column).
   final DateTime? grnInvoiceDate;
   final DateTime? importedAt;
+
+  /// The date a list shows: when it was reconciled, else when the vehicle
+  /// came in, else the GRN's posting date, else when the GRN was imported.
+  /// Lists said "N/A" whenever the first one was missing.
+  DateTime? get shownDate =>
+      date ?? gateTimestamp ?? grnPostingDate ?? importedAt;
+
+  /// The reason, only when it says more than the status chip next to it.
+  String get extraReason {
+    String norm(String v) => v.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final r = displayReason.trim();
+    if (r.isEmpty || norm(r) == norm(displayStatus)) return '';
+    return r;
+  }
   final String grnVendorName;
   final String grnVendorCode;
 

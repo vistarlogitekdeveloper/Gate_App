@@ -109,7 +109,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
       ),
       color: colorScheme.primaryContainer.withValues(alpha: 0.08),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -117,7 +117,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: colorScheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
@@ -128,7 +128,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                     size: 24,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,7 +154,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
 
             // ── Actions ──────────────────────────────────────────────────────
             Wrap(
@@ -219,7 +219,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                           size: 16,
                           color: colorScheme.onSecondaryContainer,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 200),
                           child: Text(
@@ -250,7 +250,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                   label: Text(isLoading ? 'Uploading...' : 'Upload GRNs'),
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
+                      horizontal: 24,
                       vertical: 12,
                     ),
                     shape: RoundedRectangleBorder(
@@ -261,7 +261,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
               ],
             ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(
               'Required columns: ${grnTemplateRequiredHeaders.join(', ')} '
               '(quantity must be more than 0). Fill challanNo wherever you have '
@@ -284,7 +284,7 @@ class _GrnImportCardState extends ConsumerState<GrnImportCard> {
                   backgroundColor: colorScheme.surfaceContainerHighest,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 kIsWeb
                     ? 'Uploading GRNs. Reconciliation will continue in the background...'

@@ -80,7 +80,7 @@ Future<bool> confirmAndGateOutCountSheet(
                 const SizedBox(height: 8),
                 Text(vendors!.trim(), style: TextStyle(color: muted)),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 'Every invoice of this count sheet is gated out together. '
                 'Record it only once $vehicle has actually left the gate.',

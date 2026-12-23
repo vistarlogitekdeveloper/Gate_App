@@ -11,7 +11,6 @@ import '../../../core/auth/session_state.dart';
 import '../../../core/auth/user_role.dart';
 import '../../../core/config/env.dart';
 import '../../../core/ui/responsive.dart';
-import '../../../core/ui/widgets/filter_bar.dart';
 import '../../../core/ui/widgets/logout_action.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
 import '../../../core/ui/widgets/skeleton_loader.dart';
@@ -29,6 +28,7 @@ import '../../warehouse/presentation/controllers/warehouse_providers.dart';
 import '../../../core/ui/widgets/section_header.dart';
 import '../../../core/ui/widgets/status_chip.dart';
 import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/count_filter_chips.dart';
 
 // Shared DateFormat instances — constructing DateFormat per row in
 // itemBuilders and inside .where() loops was costing ~10-40µs/row.
@@ -299,7 +299,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gate Entry Management'),
+        title: const Text('Gate Entry'),
         actions: [
           if (canCreate)
             Padding(
@@ -329,28 +329,66 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                     icon: const Icon(Icons.qr_code_scanner, size: 20),
                     label: const Text('Scan DC'),
                   ),
-          // Count sheets: one per vehicle, with all of its invoices.
-          isMobile(context)
-              ? IconButton(
-                  tooltip: 'Count Sheets',
-                  icon: const Icon(Icons.fact_check_outlined),
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const CountSheetsPage())),
-                )
-              : TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const CountSheetsPage())),
-                  icon: const Icon(Icons.fact_check_outlined, size: 20),
-                  label: const Text('Count Sheets'),
+          // On a phone only New and Scan DC stay in the bar; the rest move
+          // into one ⋮ menu so the title is not cut short.
+          if (isMob)
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              icon: const Icon(Icons.more_vert),
+              onSelected: (v) {
+                switch (v) {
+                  case 'sheets':
+                    Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const CountSheetsPage()));
+                  case 'refresh':
+                    ref
+                        .read(gateEntryControllerProvider.notifier)
+                        .fetchEntries(refresh: true);
+                  case 'logout':
+                    ref.read(sessionControllerProvider.notifier).logout();
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'sheets',
+                  child: ListTile(
+                    leading: Icon(Icons.list_alt_outlined),
+                    title: Text('Count Sheets'),
+                  ),
                 ),
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref
-                .read(gateEntryControllerProvider.notifier)
-                .fetchEntries(refresh: true),
-          ),
-          const LogoutAction(),
+                PopupMenuItem(
+                  value: 'refresh',
+                  child: ListTile(
+                    leading: Icon(Icons.refresh),
+                    title: Text('Refresh'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'logout',
+                  child: ListTile(
+                    leading: Icon(Icons.logout),
+                    title: Text('Logout'),
+                  ),
+                ),
+              ],
+            )
+          else ...[
+            // Count sheets: one per vehicle, with all of its invoices.
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const CountSheetsPage())),
+              icon: const Icon(Icons.list_alt_outlined, size: 20),
+              label: const Text('Count Sheets'),
+            ),
+            IconButton(
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh),
+              onPressed: () => ref
+                  .read(gateEntryControllerProvider.notifier)
+                  .fetchEntries(refresh: true),
+            ),
+            const LogoutAction(),
+          ],
           const SizedBox(width: 8),
         ],
       ),
@@ -381,14 +419,14 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                               bottomActionClearance,
                             ),
                             children: [
+                              _buildFilters(context, filtered.length, isMob),
+                              const SizedBox(height: 12),
                               _buildSummarySection(
                                 context,
                                 state.summary,
                                 isMob,
                                 isTab,
                               ),
-                              const SizedBox(height: 16),
-                              _buildFilters(context, filtered.length, isMob),
                               if (state.error != null) ...[
                                 const SizedBox(height: 12),
                                 _buildErrorBanner(context, state.error!),
@@ -435,318 +473,92 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
         vertical: isMob ? 16 : 24,
       ),
       children: [
-        if (isMob)
-          const SkeletonLoader(width: double.infinity, height: 84)
-        else
-          Row(
-            children: [
-              Expanded(
-                child: SkeletonLoader(
-                  width: double.infinity,
-                  height: isTab ? 76 : 84,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SkeletonLoader(
-                  width: double.infinity,
-                  height: isTab ? 76 : 84,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SkeletonLoader(
-                  width: double.infinity,
-                  height: isTab ? 76 : 84,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SkeletonLoader(
-                  width: double.infinity,
-                  height: isTab ? 76 : 84,
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(height: 16),
-        const SkeletonLoader(width: double.infinity, height: 88),
+        SkeletonLoader(width: isMob ? double.infinity : 400, height: 44),
+        const SizedBox(height: 12),
+        const SkeletonLoader(width: double.infinity, height: 36),
         const SizedBox(height: 16),
         const SkeletonLoader(width: double.infinity, height: 420),
       ],
     );
   }
 
+  /// The counts line that filters (replaces 7 count tiles).
   Widget _buildSummarySection(
     BuildContext context,
     GateEntrySummary summary,
     bool isMob,
     bool isTab,
   ) {
-    final cards = [
-      _summaryCard(
-        context,
-        title: _gateInFilter,
-        value: '${summary.gateIn}',
-        subtitle: 'Incoming vehicles',
-        icon: Icons.login,
-        accent: Colors.indigo,
-        isSelected: _statusFilter == _gateInFilter,
-        onTap: () => _selectFilter(_gateInFilter),
-      ),
-      _summaryCard(
-        context,
-        title: _gateOutFilter,
-        value: '${summary.gateOut}',
-        subtitle: 'Outgoing vehicles',
-        icon: Icons.logout,
-        accent: Colors.deepOrange,
-        isSelected: _statusFilter == _gateOutFilter,
-        onTap: () => _selectFilter(_gateOutFilter),
-      ),
-      _summaryCard(
-        context,
-        title: 'Total',
-        value: '${summary.total}',
-        subtitle: 'All gate entries',
-        icon: Icons.dashboard_customize,
-        accent: Colors.blueGrey,
-        isSelected: _statusFilter == _allFilter,
-        onTap: () => _selectFilter(_allFilter),
-      ),
-      _summaryCard(
-        context,
-        title: _todayFilter,
-        value: '${summary.today}',
-        subtitle: 'Entries today',
-        icon: Icons.today,
-        accent: Colors.teal,
-        isSelected: _statusFilter == _todayFilter,
-        onTap: () => _selectFilter(_todayFilter),
-      ),
-      _summaryCard(
-        context,
-        title: _yesterdayFilter,
-        value: '${summary.yesterday}',
-        subtitle: 'Entries yesterday',
-        icon: Icons.history,
-        accent: Colors.purple,
-        isSelected: _statusFilter == _yesterdayFilter,
-        onTap: () => _selectFilter(_yesterdayFilter),
-      ),
-      _summaryCard(
-        context,
-        title: _thisWeekFilter,
-        value: '${summary.thisWeek}',
-        subtitle: 'Entries this week',
-        icon: Icons.view_week,
-        accent: Colors.cyan,
-        isSelected: _statusFilter == _thisWeekFilter,
-        onTap: () => _selectFilter(_thisWeekFilter),
-      ),
-      _summaryCard(
-        context,
-        title: _thisMonthFilter,
-        value: '${summary.thisMonth}',
-        subtitle: 'Entries this month',
-        icon: Icons.calendar_month,
-        accent: Colors.amber.shade800,
-        isSelected: _statusFilter == _thisMonthFilter,
-        onTap: () => _selectFilter(_thisMonthFilter),
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final spacing = isMob ? 8.0 : 10.0;
-        final columns = isMob ? 2 : (isTab ? 4 : 5);
-        final width =
-            (constraints.maxWidth - (spacing * (columns - 1))) / columns;
-
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: cards
-              .map((card) => SizedBox(width: width, child: card))
-              .toList(),
-        );
-      },
-    );
-  }
-
-  Widget _summaryCard(
-    BuildContext context, {
-    required String title,
-    required String value,
-    required String subtitle,
-    required IconData icon,
-    required Color accent,
-    required VoidCallback onTap,
-    bool isSelected = false,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    // Neutral icons; the selected tile is marked in the primary colour.
-    final tint = isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant;
-    final borderColor = isSelected
-        ? colorScheme.primary.withValues(alpha: 0.7)
-        : colorScheme.outlineVariant.withValues(alpha: 0.5);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colorScheme.primary.withValues(alpha: 0.06)
-                : colorScheme.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: borderColor,
-              width: isSelected ? 1.4 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: isSelected ? 0.14 : 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: tint, size: 16),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      value,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                    ),
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                    ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontSize: 10,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return CountFilterChips<String>(
+      filters: [
+        CountFilter(_allFilter, 'All', summary.total),
+        CountFilter(_gateInFilter, _gateInFilter, summary.gateIn),
+        CountFilter(_gateOutFilter, _gateOutFilter, summary.gateOut),
+        CountFilter(_todayFilter, _todayFilter, summary.today),
+        CountFilter(_yesterdayFilter, _yesterdayFilter, summary.yesterday),
+        CountFilter(_thisWeekFilter, _thisWeekFilter, summary.thisWeek),
+        CountFilter(_thisMonthFilter, _thisMonthFilter, summary.thisMonth),
+      ],
+      selected: _statusFilter,
+      onSelected: _selectFilter,
     );
   }
 
   Widget _buildFilters(BuildContext context, int count, bool isMob) {
     final pagination = ref.watch(gateEntryControllerProvider).pagination;
     final total = pagination?.total ?? count;
-
-    return FilterBar(
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          '$count of $total records',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-        ),
+    final theme = Theme.of(context);
+    final search = TextField(
+      decoration: InputDecoration(
+        hintText: 'Search challan, LR, vendor, vehicle',
+        prefixIcon: const Icon(Icons.search, size: 20),
+        suffixIcon: _isSearching
+            ? const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : (_searchQuery.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: 'Clear search',
+                    onPressed: () => _onSearchChanged(''),
+                  )
+                : null),
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
+      controller: _searchController,
+      onChanged: _onSearchChanged,
+    );
+    final records = Text(
+      '$count of $total records',
+      style: theme.textTheme.bodyMedium
+          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    );
+    if (isMob) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [search, const SizedBox(height: 8), records],
+      );
+    }
+    return Row(
       children: [
-        SizedBox(
-          width: isMob ? double.infinity : 320,
-          child: TextField(
-            decoration: InputDecoration(
-              labelText: 'Search challan, LR, vendor, vehicle',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _isSearching
-                  ? const Padding(
-                      padding: EdgeInsets.all(10),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  : (_searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close, size: 20),
-                          tooltip: 'Clear search',
-                          onPressed: () => _onSearchChanged(''),
-                        )
-                      : null),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            controller: _searchController,
-            onChanged: _onSearchChanged,
-          ),
-        ),
-        SizedBox(
-          width: isMob ? double.infinity : 220,
-          child: DropdownButtonFormField<String>(
-            key: ValueKey(_statusFilter),
-            initialValue: _statusFilter,
-            decoration: InputDecoration(
-              labelText: 'Filter',
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            items: const [
-              DropdownMenuItem(value: _allFilter, child: Text('All')),
-              DropdownMenuItem(value: _gateInFilter, child: Text('Gate In')),
-              DropdownMenuItem(value: _gateOutFilter, child: Text('Gate Out')),
-              DropdownMenuItem(value: _todayFilter, child: Text('Today')),
-              DropdownMenuItem(value: _yesterdayFilter, child: Text('Yesterday')),
-              DropdownMenuItem(value: _thisWeekFilter, child: Text('This Week')),
-              DropdownMenuItem(value: _thisMonthFilter, child: Text('This Month')),
-            ],
-            onChanged: (val) {
-              if (val != null) {
-                _selectFilter(val);
-              }
-            },
-          ),
-        ),
+        SizedBox(width: 400, child: search),
+        const Spacer(),
+        records,
       ],
     );
   }
 
   Widget _buildErrorBanner(BuildContext context, String error) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(16),
@@ -859,12 +671,18 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
   }
 
   Widget _buildDesktopTable(List<GateEntry> entries, bool isTab) {
+    // The table fills the window below the search and counts (the header
+    // stays in view while rows scroll) instead of a fixed 560 px box that
+    // showed about 6 rows. Short lists shrink to fit.
+    const rowH = 48.0, headH = 48.0;
+    final fit = headH + entries.length * rowH + 2;
+    final room = MediaQuery.sizeOf(context).height - 200;
     return SizedBox(
-      height: 560,
+      height: fit < room ? fit : (room < 400 ? 400 : room),
       child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: Theme.of(context)
                 .colorScheme
@@ -873,17 +691,18 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
           ),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(12),
           child: DataTable2(
             columnSpacing: isTab ? 10 : 14,
             horizontalMargin: isTab ? 16 : 24,
-            minWidth: 1400,
-            headingRowHeight: 60,
-            dataRowHeight: 68,
+            minWidth: 1150,
+            headingRowHeight: headH,
+            dataRowHeight: rowH,
             showCheckboxColumn: false,
             columns: const [
-              DataColumn2(label: Text('Direction'), size: ColumnSize.S),
-              DataColumn2(label: Text('Count Sheet'), size: ColumnSize.S),
+              DataColumn2(label: Text('Direction'), fixedWidth: 130),
+              DataColumn2(label: Text('Entry Time'), fixedWidth: 170),
+              DataColumn2(label: Text('Count Sheet'), fixedWidth: 110),
               DataColumn2(label: Text('Challan No'), size: ColumnSize.M),
               DataColumn2(label: Text('LR Number'), size: ColumnSize.M),
               DataColumn2(label: Text('Material'), size: ColumnSize.S),
@@ -892,7 +711,6 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
               DataColumn2(label: Text('Vendor'), size: ColumnSize.L),
               DataColumn2(label: Text('Transporter'), size: ColumnSize.L),
               DataColumn2(label: Text('Vehicle No'), size: ColumnSize.M),
-              DataColumn2(label: Text('Entry Time'), size: ColumnSize.M),
             ],
             rows: entries.map((entry) {
               final isExited = entry.gateOutTimestamp != null;
@@ -937,6 +755,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                       ],
                     ),
                   ),
+                  DataCell(Text(_formatTimestamp(entry.gateTimestamp))),
                   _countSheetCell(context, entry.countSheetNo),
                   DataCell(
                     Text(
@@ -957,7 +776,6 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                   DataCell(
                     Text(entry.vehicleNo.isEmpty ? '-' : entry.vehicleNo),
                   ),
-                  DataCell(Text(_formatTimestamp(entry.gateTimestamp))),
                 ],
               );
             }).toList(),
@@ -972,7 +790,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: Theme.of(context)
               .colorScheme
@@ -983,7 +801,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color:
                   Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
@@ -1002,7 +820,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                   fontWeight: FontWeight.w700,
                 ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             'Try changing the search text or filter to see more records.',
             textAlign: TextAlign.center,
@@ -1052,7 +870,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
         : _pageSizeOptions.first;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
@@ -1326,8 +1144,8 @@ class _MobileEntryCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
@@ -1356,7 +1174,7 @@ class _MobileEntryCard extends StatelessWidget {
                   ),
                   child: Icon(_directionIcon, color: _directionColor, size: 20),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1399,7 +1217,7 @@ class _MobileEntryCard extends StatelessWidget {
                 ),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
                     color: _statusColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -1417,7 +1235,7 @@ class _MobileEntryCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             // ── Info row 1: Vendor + LR ──
             Row(
               children: [
@@ -1502,9 +1320,9 @@ class _MobileEntryCard extends StatelessWidget {
             ),
             // ── Action buttons ──
             if (_showActions) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               const Divider(height: 1),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -1545,7 +1363,7 @@ class _MobileEntryCard extends StatelessWidget {
     required String value,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: Theme.of(context)
             .colorScheme
@@ -1559,7 +1377,7 @@ class _MobileEntryCard extends StatelessWidget {
           Icon(icon,
               size: 16,
               color: Theme.of(context).colorScheme.onSurfaceVariant),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1601,7 +1419,7 @@ class _MobileEntryCard extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           foregroundColor: color,
           side: BorderSide(color: color.withValues(alpha: 0.5)),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           minimumSize: const Size(0, 32),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
@@ -1771,13 +1589,13 @@ class _WarehouseGateEntryView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   Text('Vendor: ${entry.vendorName}'),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text('Vehicle: ${entry.vehicleNo}'),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     'PO: ${entry.poNumber.isEmpty ? 'N/A' : entry.poNumber}',
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     'Date: ${entry.entryTime != null ? _kBulletTimestamp.format(entry.entryTime!) : 'N/A'}',
                   ),

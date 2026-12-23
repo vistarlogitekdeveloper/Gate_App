@@ -218,7 +218,7 @@ class _DockCard extends StatelessWidget {
     final s = sheet;
     String at(DateTime? t, String? by) => t == null ? '—' : '${supervisorTime.format(t)}${by != null ? ' · $by' : ''}';
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(Icons.local_shipping_outlined, color: theme.colorScheme.primary),
@@ -229,7 +229,7 @@ class _DockCard extends StatelessWidget {
           dockChip(s),
         ]),
         if (s.vendors != null) Text(s.vendors!, style: muted),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Wrap(spacing: 24, runSpacing: 6, children: [
           _kv(context, 'Gate in', at(s.gateInAt, null)),
           _kv(context, 'Dock in${s.dockNo != null ? ' (${s.dockNo})' : ''}', at(s.dockInAt, s.dockInBy)),
@@ -287,7 +287,7 @@ class _InvoiceCard extends StatelessWidget {
     };
     final locked = inv.putAway > 0;
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
@@ -316,7 +316,7 @@ class _InvoiceCard extends StatelessWidget {
         const Divider(height: 18),
         for (final it in inv.items)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -333,11 +333,11 @@ class _InvoiceCard extends StatelessWidget {
           ),
         if (locked)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: 8),
             child: Text('${qtyLabel(inv.putAway)} already put away', style: muted?.copyWith(fontWeight: FontWeight.w700)),
           ),
         if (canAct) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(
               child: OutlinedButton.icon(
@@ -347,7 +347,7 @@ class _InvoiceCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: FilledButton.icon(
                 onPressed: inv.status == InvoiceCheck.accepted ? null : onAccept,

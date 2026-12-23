@@ -208,7 +208,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 10), Text('Users')]),
+        title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 12), Text('Users')]),
         actions: [
           IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh_outlined), onPressed: _loading ? null : _load),
           const ThemeToggleButton(),
@@ -250,14 +250,14 @@ class _UsersPageState extends ConsumerState<UsersPage> {
               hintText: 'Search name, email, employee code, role...',
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           if (_loading && _users == null)
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
           else if (_error != null)
             VistarCard(
               child: Row(children: [
                 Icon(Icons.error_outline, color: theme.colorScheme.error),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(child: Text(_error!)),
                 TextButton(onPressed: _load, child: const Text('Try again')),
               ]),
@@ -267,7 +267,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
           else
             for (final u in shown)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: _UserCard(
                   user: u,
                   isMe: u.id == me?.userId,
@@ -314,7 +314,7 @@ class _UserCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     Widget fact(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           Flexible(child: SelectableText(text, style: theme.textTheme.bodyMedium)),
         ]);
     final error = theme.colorScheme.error;
@@ -366,7 +366,7 @@ class _UserCard extends StatelessWidget {
     return Opacity(
       opacity: user.active ? 1 : 0.6,
       child: VistarCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
@@ -379,7 +379,7 @@ class _UserCard extends StatelessWidget {
             ),
             button,
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Wrap(spacing: 22, runSpacing: 8, children: [
             fact(Icons.alternate_email, user.email.isEmpty ? '-' : user.email),
             fact(Icons.badge_outlined, 'Employee code: ${user.employeeCode ?? '-'}'),
@@ -387,7 +387,7 @@ class _UserCard extends StatelessWidget {
                 'Last sign-in: ${user.lastLoginAt == null ? 'never' : when.format(user.lastLoginAt!)}'),
           ]),
           if (user.passwordResetAt != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'Password last set ${when.format(user.passwordResetAt!)}'
               '${user.passwordResetBy == null ? '' : ' by ${user.passwordResetBy}'}',
@@ -407,7 +407,7 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
         child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
       );
@@ -480,7 +480,7 @@ class _SetPasswordDialogState extends ConsumerState<_SetPasswordDialog> {
                   _error = null;
                 }),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           if (_type)
             TextField(
               controller: _ctrl,
@@ -506,7 +506,7 @@ class _SetPasswordDialogState extends ConsumerState<_SetPasswordDialog> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           if (_error != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
         ]),
@@ -740,7 +740,7 @@ class _UserFormDialogState extends ConsumerState<_UserFormDialog> {
                 selected: {_typePassword},
                 onSelectionChanged: _saving ? null : (s) => setState(() => _typePassword = s.first),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               if (_typePassword)
                 TextField(
                   controller: _password,

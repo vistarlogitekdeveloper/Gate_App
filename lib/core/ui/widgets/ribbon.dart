@@ -67,8 +67,8 @@ class _RibbonButtonState extends State<RibbonButton> {
   Widget build(BuildContext context) {
     final disabled = widget.onPressed == null || widget.loading;
     final padding = widget.dense
-        ? const EdgeInsets.symmetric(horizontal: 14, vertical: 9)
-        : const EdgeInsets.symmetric(horizontal: 18, vertical: 13);
+        ? const EdgeInsets.symmetric(horizontal: 16, vertical: 9)
+        : const EdgeInsets.symmetric(horizontal: 16, vertical: 12);
 
     final child = AnimatedContainer(
       duration: const Duration(milliseconds: 180),

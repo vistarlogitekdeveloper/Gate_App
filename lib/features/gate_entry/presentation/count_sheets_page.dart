@@ -21,6 +21,7 @@ import '../../stock/domain/stock_models.dart';
 import '../../stock/presentation/stock_sheet_page.dart';
 import '../../stock/presentation/stock_widgets.dart';
 import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/card_columns.dart';
 
 final _dateTime = AppDates.full;
 String _fmt(DateTime? at) => at == null ? '—' : _dateTime.format(at.toLocal());
@@ -137,7 +138,7 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
         title: const Row(
           children: [
             RibbonAccentBar(height: 22),
-            SizedBox(width: 10),
+            SizedBox(width: 12),
             Flexible(child: Text('Count Sheets')),
           ],
         ),
@@ -213,10 +214,9 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
               )
             else ...[
               if (_loading) const LinearProgressIndicator(minHeight: 2),
-              for (final sheet in sheets)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _CountSheetCard(
+              CardColumns(children: [
+                for (final sheet in sheets)
+                  _CountSheetCard(
                     sheet: sheet,
                     stock: _stock[sheet.countSheetNo],
                     onStock: _stock[sheet.countSheetNo] == null
@@ -250,7 +250,7 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
                           }
                         : null,
                   ),
-                ),
+              ]),
               if ((result?.totalPages ?? 0) > 1)
                 _Pager(
                   page: result!.page,
@@ -345,7 +345,7 @@ class _CountSheetCard extends StatelessWidget {
             ],
           ),
           if (sheet.challanNos != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'Invoices: ${sheet.challanNos}',
               maxLines: 2,
@@ -381,7 +381,7 @@ class _CountSheetCard extends StatelessWidget {
             ),
           ],
           if (onGateOut != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
               child: _GateOutVehicleButton(onPressed: onGateOut!),
@@ -651,7 +651,7 @@ class _GateOutVehicleButton extends StatelessWidget {
     final button = FilledButton.icon(
       style: FilledButton.styleFrom(
         backgroundColor: Colors.deepOrange,
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: expanded ? 14 : 10),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: expanded ? 16 : 12),
       ),
       onPressed: onPressed,
       icon: const Icon(Icons.logout_outlined, size: 20),
@@ -721,14 +721,14 @@ class _SheetHeader extends StatelessWidget {
     ];
 
     return VistarCard(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Icon(Icons.fact_check_outlined, color: accent),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Text('COUNT SHEET NO.',
                   style: theme.textTheme.labelSmall?.copyWith(
                       letterSpacing: 1.1,
@@ -748,7 +748,7 @@ class _SheetHeader extends StatelessWidget {
           for (final (label, value) in rows)
             if (value != null && value.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -898,7 +898,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -926,7 +926,7 @@ class _MessageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return VistarCard(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Column(
         children: [
           Icon(icon, size: 40, color: color),

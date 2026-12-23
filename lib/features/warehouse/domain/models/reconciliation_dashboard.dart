@@ -70,6 +70,9 @@ class ReconciliationDashboardRecord {
   final String statusLabel;
   final String matchedGrnNumber;
   final DateTime? reconciledAt;
+
+  /// When the vehicle came in (used when there is no reconcile time yet).
+  final DateTime? gateTimestamp;
   final bool isResolved;
   final DateTime? resolvedAt;
   final String resolutionNotes;
@@ -86,6 +89,7 @@ class ReconciliationDashboardRecord {
     required this.statusLabel,
     required this.matchedGrnNumber,
     required this.reconciledAt,
+    this.gateTimestamp,
     required this.isResolved,
     required this.resolvedAt,
     required this.resolutionNotes,
@@ -108,6 +112,7 @@ class ReconciliationDashboardRecord {
       statusLabel: (json['statusLabel'] ?? '').toString(),
       matchedGrnNumber: (json['matchedGrnNumber'] ?? '').toString(),
       reconciledAt: _readDate(json['reconciledAt']),
+      gateTimestamp: _readDate(json['gateTimestamp'] ?? json['createdAt']),
       isResolved: (json['isResolved'] ?? false) == true,
       resolvedAt: _readDate(json['resolvedAt']),
       resolutionNotes: (json['resolutionNotes'] ?? '').toString(),
@@ -117,6 +122,9 @@ class ReconciliationDashboardRecord {
       qtyVariance: qtyVariance,
     );
   }
+
+  /// The date a list shows: reconciled, else when the vehicle came in.
+  DateTime? get shownDate => reconciledAt ?? gateTimestamp;
 
   String get statusKey => status.trim().toLowerCase();
   bool get isMatched => statusKey == 'matched';

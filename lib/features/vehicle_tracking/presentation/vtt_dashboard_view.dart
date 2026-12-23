@@ -219,7 +219,7 @@ class _VttDashboardViewState extends ConsumerState<VttDashboardView> {
     final now = DateTime.now();
     final theme = Theme.of(context);
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final (label, from, to) in vttRangePresets(now))
@@ -231,7 +231,7 @@ class _VttDashboardViewState extends ConsumerState<VttDashboardView> {
             onSelected: (_) => _pickRange(),
           ),
         ]),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
           SegmentedButton<VttGroupBy>(
             segments: [for (final g in VttGroupBy.values) ButtonSegment(value: g, label: Text(g.label))],
@@ -267,7 +267,7 @@ class _VttDashboardViewState extends ConsumerState<VttDashboardView> {
             label: const Text('Excel'),
           ),
         ]),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text('${_day.format(_from)} – ${_day.format(_to)}',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ]),
@@ -297,7 +297,7 @@ class _VttDashboardViewState extends ConsumerState<VttDashboardView> {
   Widget _card(String title, String? subtitle, Widget child) {
     final theme = Theme.of(context);
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
         if (subtitle != null)
@@ -381,7 +381,7 @@ class _VttDashboardViewState extends ConsumerState<VttDashboardView> {
     }
 
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Each vehicle per ${d.groupBy.label.toLowerCase()}',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
@@ -494,7 +494,7 @@ class _Kpi extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
         const SizedBox(height: 4),

@@ -102,7 +102,7 @@ class _ScanOutPageState extends ConsumerState<ScanOutPage> {
         padding: EdgeInsets.fromLTRB(mob ? 12 : 24, 12, mob ? 12 : 24, 32),
         children: [
           VistarCard(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -118,9 +118,9 @@ class _ScanOutPageState extends ConsumerState<ScanOutPage> {
           LabelScanner(onLabel: _onLabel),
           if (_message != null)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: 12),
               child: Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: (_messageOk ? stockGreen : theme.colorScheme.error).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
@@ -135,13 +135,13 @@ class _ScanOutPageState extends ConsumerState<ScanOutPage> {
             ),
           const SizedBox(height: 16),
           Text('On this dispatch (${_labels.length})', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           if (_labels.isEmpty)
             Text('None yet.', style: muted)
           else
             for (final s in _labels)
               Card(
-                margin: const EdgeInsets.only(bottom: 6),
+                margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   dense: true,
                   leading: const Icon(Icons.outbox_outlined, color: stockBlue),

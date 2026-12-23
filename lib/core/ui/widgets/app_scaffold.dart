@@ -236,7 +236,7 @@ class _MobileNavBar extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
               child: Text('More', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
             ),
             for (final i in rest)
@@ -379,7 +379,7 @@ class _DesktopSidebar extends StatelessWidget {
         children: [
           // Brand
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
             child: Row(
               children: [
                 Container(
@@ -430,7 +430,7 @@ class _DesktopSidebar extends StatelessWidget {
           Divider(color: theme.colorScheme.outlineVariant, height: 1),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               children: only != null
                   ? [const _SectionLabel(label: 'OPERATIONS'), for (final i in only!) _item(i)]
                   : [
@@ -483,7 +483,7 @@ class _DesktopSidebar extends StatelessWidget {
                 if (showSupervisor) _item(10),
                 if (showPutAway) _item(11),
                 if (showReconciliation) ...[
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
                   const _SectionLabel(label: 'SAP GRN'),
                   _SidebarItem(
                     icon: Icons.rule_folder_outlined,
@@ -494,7 +494,7 @@ class _DesktopSidebar extends StatelessWidget {
                   ),
                 ],
                 if (showReports) ...[
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
                   const _SectionLabel(label: 'ANALYTICS'),
                   _SidebarItem(
                     icon: Icons.bar_chart_outlined,
@@ -505,7 +505,7 @@ class _DesktopSidebar extends StatelessWidget {
                   ),
                 ],
                 if (showVendorMaster || showBlockedList || showDeletedEntries || showUsers || showRoles) ...[
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
                   const _SectionLabel(label: 'ADMIN'),
                 ],
                 if (showVendorMaster) ...[
@@ -567,7 +567,7 @@ class _UserFooter extends StatelessWidget {
     final initials = _initials(fullName);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -590,7 +590,7 @@ class _UserFooter extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -636,7 +636,7 @@ class _UserFooter extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           const Row(
             children: [
               ThemeToggleButton(),
@@ -667,7 +667,7 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 12, bottom: 6, top: 2),
+      padding: const EdgeInsets.only(left: 12, bottom: 8, top: 2),
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -752,7 +752,7 @@ class _SidebarItemState extends State<_SidebarItem> {
           borderRadius: BorderRadius.circular(12),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             decoration: BoxDecoration(
               color: selected
                   ? activeBg

@@ -258,7 +258,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
                   child: const Tooltip(
                     message: 'Drag to move',
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      padding: EdgeInsets.symmetric(horizontal: 8),
                       child: Icon(Icons.drag_indicator_outlined),
                     ),
                   ),
@@ -604,7 +604,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
                 const SizedBox(height: 12),
                 for (final e in rows.entries)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: TextField(
                       controller: e.value,
                       keyboardType: TextInputType.number,

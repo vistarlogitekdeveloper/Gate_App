@@ -25,10 +25,10 @@ import '../../gate_entry/presentation/gate_entry_detail_page.dart';
 import '../../warehouse/domain/models/warehouse_reconciliation.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
 import '../../warehouse/presentation/controllers/warehouse_reconciliation_list_controller.dart';
-import '../../../core/ui/widgets/filter_bar.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
 import '../../../core/ui/widgets/skeleton_loader.dart';
 import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/count_filter_chips.dart';
 
 // Shared DateFormat instances. Constructing DateFormat is expensive (it
 // parses the pattern + allocates intl symbols), so reusing one instance
@@ -441,7 +441,7 @@ class _RecoOperationsView extends ConsumerWidget {
             if (truncated > 0)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 child: Text(
                   'Showing first $maxDisplayedRows of ${exceptions.length}. Apply filters to narrow the list.',
@@ -699,9 +699,9 @@ class __WarehouseReconciliationViewState
                           vertical: isMob ? 16 : 24,
                         ),
                         children: [
-                          _buildSummarySection(context, state, isMob, isTab),
-                          const SizedBox(height: 16),
                           _buildFilters(context, filtered.length, isMob),
+                          const SizedBox(height: 12),
+                          _buildSummarySection(context, state, isMob, isTab),
                           const SizedBox(height: 16),
                           if (state.error != null) ...[
                             _buildErrorBanner(context, state.error!),
@@ -793,278 +793,132 @@ class __WarehouseReconciliationViewState
     return result;
   }
 
+  /// The counts line that filters (replaces 4 count tiles and the status
+  /// dropdown). Counts are the server's totals for the chosen period.
   Widget _buildSummarySection(
     BuildContext context,
     WarehouseReconciliationListState state,
     bool isMob,
     bool isTab,
   ) {
-    // Counters are sourced from the server-side
-    // `reconciliation.summary.gateEntries.byStatus` breakdown (true totals for
-    // the active period, independent of the visible-row cap and any local
-    // search). Orphan count comes from `reconciliation.summary.orphanGrns`.
     final breakdown = state.statusBreakdown;
-    final cards = [
-      _summaryCard(
-        context,
-        title: 'Matched',
-        value: '${breakdown.matched}',
-        subtitle: 'GRN posted',
-        icon: Icons.check_circle,
-        accent: Colors.green,
-      ),
-      _summaryCard(
-        context,
-        title: 'Pending GRN',
-        value: '${breakdown.pendingGrn}',
-        subtitle: 'Awaiting SAP GRN',
-        icon: Icons.hourglass_top,
-        accent: Colors.amber.shade700,
-      ),
-      _summaryCard(
-        context,
-        title: 'Exceptions',
-        value: '${breakdown.totalExceptions}',
-        subtitle: 'Need review',
-        icon: Icons.error_outline,
-        accent: Colors.red,
-      ),
-      _summaryCard(
-        context,
-        title: 'Pending Gate Entry',
-        value: '${state.orphanGrnCount}',
-        subtitle: 'Orphan GRN',
-        icon: Icons.upload_file,
-        accent: Colors.amber.shade700,
-      ),
-    ];
-
-    if (isMob) {
-      // Two rows of two cards each so the orphan/pending-grn counts are
-      // visible on mobile too.
-      return Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: cards[0]),
-              const SizedBox(width: 10),
-              Expanded(child: cards[1]),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: cards[2]),
-              const SizedBox(width: 10),
-              Expanded(child: cards[3]),
-            ],
-          ),
-        ],
-      );
-    }
-
-    return Row(
-      children: [
-        Expanded(child: cards[0]),
-        SizedBox(width: isTab ? 10 : 12),
-        Expanded(child: cards[1]),
-        SizedBox(width: isTab ? 10 : 12),
-        Expanded(child: cards[2]),
-        SizedBox(width: isTab ? 10 : 12),
-        Expanded(child: cards[3]),
+    return CountFilterChips<String>(
+      filters: [
+        const CountFilter('All', 'All', null),
+        CountFilter('Matched', 'Matched', breakdown.matched),
+        CountFilter('Pending GRN', 'Pending GRN', breakdown.pendingGrn),
+        CountFilter('GRN Not Posted', 'GRN Not Posted',
+            breakdown.grnNotPosted),
+        CountFilter('Quantity Mismatch', 'Quantity Mismatch',
+            breakdown.quantityMismatch),
+        CountFilter('Duplicate GRN', 'Duplicate GRN',
+            breakdown.duplicateGrn),
+        CountFilter('Wrong PO/Material', 'Wrong PO/Material',
+            breakdown.wrongPoMaterial),
+        CountFilter('Pending Gate Entry', 'Pending Gate Entry',
+            state.orphanGrnCount),
+        const CountFilter('Open', 'Open', null),
+        const CountFilter('Resolved', 'Resolved', null),
       ],
+      selected: _statusFilter,
+      onSelected: _selectStatus,
     );
   }
 
-  Widget _summaryCard(
-    BuildContext context, {
-    required String title,
-    required String value,
-    required String subtitle,
-    required IconData icon,
-    required Color accent,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Theme.of(context)
-              .colorScheme
-              .outlineVariant
-              .withValues(alpha: 0.5),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurfaceVariant
-                  .withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                ),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 11,
-                      ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _selectStatus(String val) async {
+    if (val == _statusFilter) return;
+    setState(() => _statusFilter = val);
+    // Mirror the chosen filter to the server when it maps to one of the
+    // backend status keys; Resolved/Open/All keep the server query untouched
+    // and rely on local filtering.
+    await ref
+        .read(warehouseReconciliationListControllerProvider.notifier)
+        .refresh(statusFilter: _serverStatusForDropdown(val));
   }
 
   Widget _buildFilters(BuildContext context, int count, bool isMob) {
-    return FilterBar(
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          '$count records',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-        ),
+    final theme = Theme.of(context);
+    final search = TextField(
+      controller: _searchController,
+      decoration: InputDecoration(
+        hintText: 'Search challan, gate entry no, GRN, reason, status',
+        prefixIcon: const Icon(Icons.search, size: 20),
+        suffixIcon: _isSearching
+            ? const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : (_searchQuery.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close, size: 20),
+                    tooltip: 'Clear search',
+                    onPressed: () => _onSearchChanged(''),
+                  )
+                : null),
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
+      onChanged: _onSearchChanged,
+    );
+    final period = DropdownButtonFormField<ReconciliationPeriodFilter>(
+      initialValue: _periodFilter,
+      decoration: InputDecoration(
+        labelText: 'Period',
+        isDense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      items: [
+        for (final p in ReconciliationPeriodFilter.values)
+          DropdownMenuItem(value: p, child: Text(p.label)),
+      ],
+      onChanged: (p) async {
+        if (p == null || (_hasExplicitPeriodSelection && _periodFilter == p)) {
+          return;
+        }
+        setState(() {
+          _periodFilter = p;
+          _hasExplicitPeriodSelection = true;
+        });
+        await ref
+            .read(warehouseReconciliationListControllerProvider.notifier)
+            .refresh(filter: p);
+        ref.invalidate(warehouseManagerDashboardSummaryProvider);
+      },
+    );
+    final records = Text(
+      '$count records',
+      style: theme.textTheme.bodyMedium
+          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    );
+    if (isMob) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          search,
+          const SizedBox(height: 8),
+          Row(children: [
+            SizedBox(width: 180, child: period),
+            const Spacer(),
+            records,
+          ]),
+        ],
+      );
+    }
+    return Row(
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final period in ReconciliationPeriodFilter.values)
-              ChoiceChip(
-                label: Text(period.label),
-                selected:
-                    _hasExplicitPeriodSelection && _periodFilter == period,
-                onSelected: (_) async {
-                  if (_hasExplicitPeriodSelection && _periodFilter == period) {
-                    return;
-                  }
-                  setState(() {
-                    _periodFilter = period;
-                    _hasExplicitPeriodSelection = true;
-                  });
-                  await ref
-                      .read(warehouseReconciliationListControllerProvider.notifier)
-                      .refresh(filter: period);
-                  ref.invalidate(warehouseManagerDashboardSummaryProvider);
-                },
-              ),
-          ],
-        ),
-        SizedBox(
-          width: isMob ? double.infinity : 320,
-          child: TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              labelText: 'Search challan, gate entry no, GRN, reason, status',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _isSearching
-                  ? const Padding(
-                      padding: EdgeInsets.all(10),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  : (_searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close, size: 20),
-                          tooltip: 'Clear search',
-                          onPressed: () => _onSearchChanged(''),
-                        )
-                      : null),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            onChanged: _onSearchChanged,
-          ),
-        ),
-        SizedBox(
-          width: isMob ? double.infinity : 220,
-          child: DropdownButtonFormField<String>(
-            initialValue: _statusFilter,
-            decoration: InputDecoration(
-              labelText: 'Filter',
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            items: const [
-              DropdownMenuItem(value: 'All', child: Text('All')),
-              DropdownMenuItem(value: 'Matched', child: Text('Matched')),
-              DropdownMenuItem(
-                  value: 'Pending GRN', child: Text('Pending GRN')),
-              DropdownMenuItem(
-                  value: 'GRN Not Posted', child: Text('GRN Not Posted')),
-              DropdownMenuItem(
-                  value: 'Quantity Mismatch',
-                  child: Text('Quantity Mismatch')),
-              DropdownMenuItem(
-                  value: 'Duplicate GRN', child: Text('Duplicate GRN')),
-              DropdownMenuItem(
-                  value: 'Wrong PO/Material',
-                  child: Text('Wrong PO/Material')),
-              DropdownMenuItem(
-                  value: 'Pending Gate Entry',
-                  child: Text('Pending Gate Entry')),
-              DropdownMenuItem(value: 'Resolved', child: Text('Resolved')),
-              DropdownMenuItem(value: 'Open', child: Text('Open')),
-            ],
-            onChanged: (val) async {
-              if (val == null) return;
-              setState(() => _statusFilter = val);
-              // Mirror the chosen filter to the server when it maps to one
-              // of the seven backend status keys; Resolved/Open/All keep the
-              // server query untouched and rely on local filtering.
-              await ref
-                  .read(warehouseReconciliationListControllerProvider
-                      .notifier)
-                  .refresh(statusFilter: _serverStatusForDropdown(val));
-            },
-          ),
-        ),
+        SizedBox(width: 400, child: search),
+        const SizedBox(width: 12),
+        SizedBox(width: 180, child: period),
+        const Spacer(),
+        records,
       ],
     );
   }
@@ -1164,20 +1018,22 @@ class __WarehouseReconciliationViewState
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    item.displayReason.isEmpty ? 'Reason: -' : 'Reason: ${item.displayReason}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
+                  if (item.extraReason.isNotEmpty) ...[
+                    Text(
+                      item.extraReason,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Text(
                     'Matched GRN: ${item.matchedGrnNumber.isEmpty ? '-' : item.matchedGrnNumber}',
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text('Qty Variance: ${item.qtyVariance}'),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
-                    'Date: ${item.date != null ? _kListDateFormat.format(item.date!) : 'N/A'}',
+                    'Date: ${item.shownDate != null ? _kListDateFormat.format(item.shownDate!.toLocal()) : '-'}',
                   ),
                 ],
               ),
@@ -1193,12 +1049,17 @@ class __WarehouseReconciliationViewState
     List<WarehouseReconciliationRecord> items,
     bool isTab,
   ) {
+    // Fills the window below the filters (header stays in view); short
+    // lists shrink to fit. Was a fixed 560 px box of about 6 rows.
+    const rowH = 48.0, headH = 48.0;
+    final fit = headH + items.length * rowH + 2;
+    final room = MediaQuery.sizeOf(context).height - 200;
     return SizedBox(
-      height: 560,
+      height: fit < room ? fit : (room < 400 ? 400 : room),
       child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: Theme.of(context)
                 .colorScheme
@@ -1207,13 +1068,13 @@ class __WarehouseReconciliationViewState
           ),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(12),
           child: DataTable2(
             columnSpacing: isTab ? 10 : 14,
             horizontalMargin: isTab ? 16 : 24,
-            minWidth: 1260,
-            headingRowHeight: 60,
-            dataRowHeight: 68,
+            minWidth: 1150,
+            headingRowHeight: headH,
+            dataRowHeight: rowH,
             showCheckboxColumn: false,
             columns: const [
               DataColumn2(label: Text('Gate Entry No'), size: ColumnSize.M),
@@ -1239,7 +1100,7 @@ class __WarehouseReconciliationViewState
                   DataCell(SizedBox(
                     width: 280,
                     child: Text(
-                      item.displayReason.isEmpty ? '-' : item.displayReason,
+                      item.extraReason.isEmpty ? '-' : item.extraReason,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1249,9 +1110,9 @@ class __WarehouseReconciliationViewState
                     item.matchedGrnNumber.isEmpty ? '-' : item.matchedGrnNumber,
                   )),
                   DataCell(Text(
-                    item.date != null
-                        ? _kListDateFormat.format(item.date!)
-                        : 'N/A',
+                    item.shownDate != null
+                        ? _kListDateFormat.format(item.shownDate!.toLocal())
+                        : '-',
                   )),
                   DataCell(Text(item.isResolved ? 'Resolved' : 'Open')),
                 ],
@@ -1268,7 +1129,7 @@ class __WarehouseReconciliationViewState
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: Theme.of(context)
               .colorScheme
@@ -1279,7 +1140,7 @@ class __WarehouseReconciliationViewState
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
               shape: BoxShape.circle,
@@ -1297,7 +1158,7 @@ class __WarehouseReconciliationViewState
                   fontWeight: FontWeight.w700,
                 ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             'Try changing search text or filter to see more records.',
             textAlign: TextAlign.center,
@@ -1426,7 +1287,7 @@ class __WarehouseReconciliationViewState
 
   Widget _buildTruncatedBanner(BuildContext context, int totalMatches) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Theme.of(context)
             .colorScheme
@@ -1502,7 +1363,7 @@ class __WarehouseReconciliationViewState
         TableRow row(String label, String value) => TableRow(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
                     label,
                     style: TextStyle(
@@ -1514,7 +1375,7 @@ class __WarehouseReconciliationViewState
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
                     value.isEmpty ? '—' : value,
                     style: const TextStyle(
@@ -1528,7 +1389,7 @@ class __WarehouseReconciliationViewState
 
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,

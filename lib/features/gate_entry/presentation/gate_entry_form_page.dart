@@ -448,7 +448,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.schedule_outlined, color: green),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -549,7 +549,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                   )
                 else if (_reservingCountSheet)
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 6),
+                    padding: EdgeInsets.symmetric(vertical: 8),
                     child: SizedBox(
                       width: 18,
                       height: 18,
@@ -1815,7 +1815,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                       _challanFields[i].blockingErrorText == null &&
                       _challanFields[i].controller.text.trim().isNotEmpty)
                     const Padding(
-                      padding: EdgeInsets.only(right: 10),
+                      padding: EdgeInsets.only(right: 12),
                       child: Icon(Icons.check_circle, color: Colors.green),
                     ),
                 ],
@@ -1845,7 +1845,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
             },
           ),
           if (_challanFields[i].duplicateWarningText != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
               child: InkWell(
@@ -1861,7 +1861,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                     children: [
                       const Icon(Icons.info_outline,
                           size: 16, color: Colors.red),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _challanFields[i].duplicateWarningText!,
@@ -2007,7 +2007,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
           ],
         ),
         if (isEdit) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             'To add another invoice to this vehicle, open its count sheet and '
             'use Add Invoice.',
@@ -2163,7 +2163,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
               style: theme.textTheme.labelLarge
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,

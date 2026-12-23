@@ -231,7 +231,7 @@ class _VehiclesAtGatePageState extends ConsumerState<VehiclesAtGatePage>
         title: const Row(
           children: [
             RibbonAccentBar(height: 22),
-            SizedBox(width: 10),
+            SizedBox(width: 12),
             Flexible(child: Text('Vehicles at Gate')),
           ],
         ),
@@ -382,7 +382,7 @@ class _WaitingCard extends StatelessWidget {
           Row(
             children: [
               Icon(Icons.local_shipping_outlined, color: theme.colorScheme.primary),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   r.vehicleNo,
@@ -400,7 +400,7 @@ class _WaitingCard extends StatelessWidget {
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 16,
             runSpacing: 6,
@@ -486,7 +486,7 @@ class _HistoryCard extends StatelessWidget {
               _Chip(label: label, color: color),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             'Reported ${_fmt(r.reportedAt)}  →  $label ${_fmt(r.closedAt)}'
             '  ·  waited ${r.waitedLabel}',
@@ -516,7 +516,7 @@ class _HistoryCard extends StatelessWidget {
             ],
           ),
           if (r.closeReason != null || r.closedBy != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               [
                 if (r.closeReason != null) r.closeReason!,
@@ -540,7 +540,7 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
@@ -568,7 +568,7 @@ class _Fact extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 16, color: color ?? theme.colorScheme.onSurfaceVariant),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         Flexible(child: Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: c))),
       ],
     );
@@ -590,7 +590,7 @@ class _Message extends StatelessWidget {
       child: Column(
         children: [
           Icon(icon, color: color, size: 36),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(text, textAlign: TextAlign.center),
           if (action != null) ...[const SizedBox(height: 8), action!],
         ],

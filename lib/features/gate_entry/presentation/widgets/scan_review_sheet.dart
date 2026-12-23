@@ -178,7 +178,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
   }
 
   Widget _handle(ThemeData theme) => Container(
-        margin: const EdgeInsets.symmetric(vertical: 10),
+        margin: const EdgeInsets.symmetric(vertical: 12),
         width: 40,
         height: 4,
         decoration: BoxDecoration(
@@ -196,7 +196,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
       children: [
         Icon(exact ? Icons.verified_outlined : Icons.document_scanner_outlined,
             color: theme.colorScheme.primary),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,7 +249,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
             ? theme.colorScheme.errorContainer.withValues(alpha: 0.18)
             : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -356,7 +356,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
   /// tap instead of typing on a phone at a barrier.
   Widget _alternatives(ThemeData theme, String key, ScannedFieldReview review) {
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 8),
       child: Wrap(
         spacing: 6,
         runSpacing: 6,
@@ -433,7 +433,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.block, color: theme.colorScheme.error, size: 20),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(w.message,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -456,7 +456,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
           children: [
             const Icon(Icons.photo_camera_outlined,
                 color: Colors.orange, size: 20),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
                 child: Text(w.message, style: theme.textTheme.bodySmall)),
             if (widget.onRetake != null)
@@ -472,7 +472,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
       );
 
   Widget _infoNote(ThemeData theme, ScanWarning w) => Padding(
-        padding: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.only(top: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -530,7 +530,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
                   label: const Text('Retake'),
                 ),
               ),
-            if (widget.onRetake != null) const SizedBox(width: 10),
+            if (widget.onRetake != null) const SizedBox(width: 12),
             Expanded(
               flex: 2,
               child: FilledButton.icon(

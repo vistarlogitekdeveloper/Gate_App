@@ -64,7 +64,9 @@ class _PutAwaySheetPageState extends ConsumerState<PutAwaySheetPage> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.error,
+                foregroundColor: Theme.of(ctx).colorScheme.onError),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Remove'),
           ),
@@ -160,7 +162,7 @@ class _PutAwaySheetPageState extends ConsumerState<PutAwaySheetPage> {
                   PutAwayTotals(qty: s.qty, putAway: s.putAway, balance: s.balance),
                   if (s.onHold + s.pending > 0)
                     Padding(
-                      padding: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         [
                           if (s.onHold > 0) '${s.onHold} invoice${s.onHold == 1 ? '' : 's'} on hold',
@@ -213,7 +215,7 @@ class _LineCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final l = line;
     return VistarCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(l.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
@@ -227,7 +229,7 @@ class _LineCard extends StatelessWidget {
           ].join(' · '),
           style: muted,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         PutAwayTotals(qty: l.qty, putAway: l.putAway, balance: l.balance, dense: true),
         if (l.locations.isNotEmpty) ...[
           const Divider(height: 18),
@@ -236,7 +238,7 @@ class _LineCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(children: [
                 const Icon(Icons.place_outlined, size: 20),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${p.location}  ·  ${qtyLabel(p.qty)}', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -267,7 +269,7 @@ class _LineCard extends StatelessWidget {
             ),
         ],
         if (canAct && !l.done) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(

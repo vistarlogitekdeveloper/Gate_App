@@ -242,7 +242,7 @@ class _MobileForm extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Column(
@@ -253,7 +253,7 @@ class _MobileForm extends StatelessWidget {
                 child: Container(
                   width: 56,
                   height: 56,
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: VistarTokens.pink.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(16),
@@ -268,7 +268,7 @@ class _MobileForm extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Center(
                 child: Image.asset(
                   VistarAssets.wordmark,
@@ -381,7 +381,7 @@ class _ArtPanel extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: Text(
@@ -448,7 +448,7 @@ class _LoginForm extends StatelessWidget {
                 letterSpacing: -0.6,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'Welcome back — pick up where you left off.',
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -508,7 +508,7 @@ class _LoginForm extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
               Checkbox(
