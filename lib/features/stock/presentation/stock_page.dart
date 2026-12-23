@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/ribbon.dart';
 import '../../../core/ui/widgets/section_header.dart';
@@ -14,9 +15,6 @@ import 'dispatch_page.dart';
 import 'stock_sheet_page.dart';
 import 'stock_reports_page.dart';
 import 'label_lookup_page.dart';
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
 import 'stock_widgets.dart';
 
 /// Stock: count sheets with what was received, dispatched and is left. Tick
@@ -215,8 +213,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
     final picked = _picked.values.toList();
     final tracking = settings?.trackSerials ?? false;
     final pickedQty = picked.fold<double>(0, (s, l) => s + (tracking ? l.inStock : l.balance));
-    final session = ref.watch(sessionControllerProvider);
-    final canReport = session is Authenticated && session.role.isAdminOrWarehouseManager;
+    final canReport = ref.watch(permissionsProvider).can('stock.reports');
 
     return Scaffold(
       backgroundColor: Colors.transparent,

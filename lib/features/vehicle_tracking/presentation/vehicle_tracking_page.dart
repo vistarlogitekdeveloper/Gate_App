@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/ribbon.dart';
 import '../../../core/ui/widgets/section_header.dart';
@@ -10,9 +11,6 @@ import '../../../core/ui/widgets/skeleton_loader.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../data/vtt_repository.dart';
 import '../domain/vtt_models.dart';
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
 import 'trip_detail_page.dart';
 import 'vtt_dashboard_view.dart';
 import 'vtt_setup_page.dart';
@@ -63,8 +61,7 @@ class _VehicleTrackingPageState extends ConsumerState<VehicleTrackingPage> with 
   @override
   void initState() {
     super.initState();
-    final session = ref.read(sessionControllerProvider);
-    _showDashboard = session is Authenticated && session.role.isAdminOrWarehouseManager;
+    _showDashboard = ref.read(permissionsProvider).can('vehicle_tracking.dashboard');
     _tabs = TabController(length: _showDashboard ? 3 : 2, vsync: this)
       ..addListener(() {
         if (!_tabs.indexIsChanging && !_onDashboard) _load();

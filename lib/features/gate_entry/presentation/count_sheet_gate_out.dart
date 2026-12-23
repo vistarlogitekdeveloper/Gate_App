@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
+import '../../../core/auth/permissions.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
 import '../data/gate_entry_repository_impl.dart';
 import 'controllers/gate_entry_controller.dart';
@@ -12,15 +10,8 @@ import 'controllers/gate_entry_controller.dart';
 // leaves, every invoice saved on it is gated out together -- from the
 // dashboard, the gate entry's page and the Count Sheets screens alike.
 
-/// Who may record a gate out (the server allows the same roles).
-bool canRecordGateOut(WidgetRef ref) {
-  final session = ref.read(sessionControllerProvider);
-  if (session is! Authenticated) return false;
-  final role = session.role;
-  return role == UserRole.gateSecurity ||
-      role == UserRole.warehouseExecutive ||
-      role.isAdminOrWarehouseManager;
-}
+/// Who may record a gate out (Roles & access; the server checks the same).
+bool canRecordGateOut(WidgetRef ref) => ref.read(permissionsProvider).can('gate_entry.gate_out');
 
 String _duration(int minutes) {
   final h = minutes ~/ 60;

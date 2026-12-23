@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:data_table_2/data_table_2.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
 import '../../../core/auth/user_role.dart';
@@ -66,8 +67,7 @@ class _RecoOperationsView extends ConsumerWidget {
     if (role == UserRole.gateSecurity) {
       return const ReconciliationSecurityView();
     }
-    final canImport =
-        role.isAdminOrWarehouseManager;
+    final canImport = ref.watch(permissionsProvider).can('reconciliation.sap_upload');
     final importHistory = ref.watch(importHistoryProvider);
 
     return Scaffold(
@@ -311,10 +311,7 @@ class _RecoOperationsView extends ConsumerWidget {
 
   Widget _buildMobileList(
       List<RecoException> exceptions, BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    final canResolve =
-        role.isAdminOrWarehouseManager;
+    final canResolve = ref.watch(permissionsProvider).can('reconciliation.resolve');
 
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 24),
@@ -412,10 +409,7 @@ class _RecoOperationsView extends ConsumerWidget {
 
   Widget _buildDesktopTable(
       List<RecoException> exceptions, BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    final canResolve =
-        role.isAdminOrWarehouseManager;
+    final canResolve = ref.watch(permissionsProvider).can('reconciliation.resolve');
 
     // Materialising thousands of DataRow widgets in one frame was the largest
     // single jank source on this screen. Use the same 200-row cap the

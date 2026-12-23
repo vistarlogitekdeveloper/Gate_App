@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
 import '../../../core/auth/user_role.dart';
@@ -45,6 +46,7 @@ class DashboardPage extends ConsumerWidget {
           .select((s) => s is Authenticated ? s.role : null),
     );
 
+    final perms = ref.watch(permissionsProvider);
     final isManager = role == UserRole.warehouseManager ||
         role == UserRole.whMgr ||
         role == UserRole.admin;
@@ -93,7 +95,7 @@ class DashboardPage extends ConsumerWidget {
             ],
           ),
           actions: [
-            if (role.isAdminOrWarehouseManager)
+            if (!isMobile(context) && perms.can('vendor_master.view'))
               TextButton.icon(
                 onPressed: () => context.go('/app/vendor-master'),
                 icon: const Icon(Icons.store_rounded),
@@ -101,13 +103,20 @@ class DashboardPage extends ConsumerWidget {
                   isMobile(context) ? '' : 'Vendors',
                 ),
               ),
-            // Users: every login and a new password (admin only). On a
-            // phone the bottom bar has no room, so it is here.
-            if (role == UserRole.admin)
+            // Vendors, Users, Roles: on a phone they are under More in the
+            // bottom bar instead.
+            if (!isMobile(context) && perms.can('admin.users'))
               TextButton.icon(
                 onPressed: () => context.go('/app/users'),
                 icon: const Icon(Icons.manage_accounts_rounded),
                 label: Text(isMobile(context) ? '' : 'Users'),
+              ),
+            // Roles & access: what each role may do (admin).
+            if (!isMobile(context) && perms.can('admin.roles'))
+              TextButton.icon(
+                onPressed: () => context.go('/app/roles'),
+                icon: const Icon(Icons.admin_panel_settings_rounded),
+                label: Text(isMobile(context) ? '' : 'Roles'),
               ),
             if (role.isAdminOrWarehouseManager)
               TextButton.icon(

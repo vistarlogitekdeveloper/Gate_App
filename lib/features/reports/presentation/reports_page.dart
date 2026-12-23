@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/network/pagination_model.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/status_chip.dart';
@@ -14,9 +15,6 @@ import '../data/reports_repository_impl.dart';
 import '../domain/models/report_models.dart';
 import '../domain/models/exception_report_item.dart';
 import '../domain/services/report_export_service.dart';
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
 import '../../stock/data/stock_repository.dart';
 import '../../stock/domain/stock_report.dart';
 import '../../stock/presentation/stock_reports_page.dart';
@@ -825,11 +823,9 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   Widget _buildFilterToolbar(BuildContext context, bool isMob, String dateText) {
     // Stock reports: when the organisation has Stock & dispatch on, for
     // managers and admins (the server allows the same).
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
     final stockOn = ref.watch(stockSettingsProvider).valueOrNull?.enabled ?? false;
     final stockReports = <String, StockReportKind>{
-      if (stockOn && role.isAdminOrWarehouseManager)
+      if (stockOn && ref.watch(permissionsProvider).can('stock.reports'))
         for (final k in StockReportKind.values) k.short: k,
     };
     final typeOptions = [..._reportTypes, ...stockReports.keys];

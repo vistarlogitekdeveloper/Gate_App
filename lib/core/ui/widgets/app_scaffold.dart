@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/session_controller.dart';
 import '../../auth/session_state.dart';
-import '../../auth/user_role.dart';
+import '../../auth/permissions.dart';
 import '../../../features/vehicle_tracking/data/vtt_repository.dart';
 import '../../../features/stock/data/stock_repository.dart';
 import '../responsive.dart';
@@ -30,23 +30,32 @@ class AppScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    final showReconciliation = role != UserRole.gateSecurity;
-    final showReports = role != UserRole.gateSecurity;
-    final showVendorMaster = role.isAdminOrWarehouseManager;
-    final showDeletedEntries = role == UserRole.admin;
+    // The menu follows Roles & access (permissions.dart); the defaults are
+    // the menus each role had before.
+    final perms = ref.watch(permissionsProvider);
+    final showReconciliation = perms.can('screens.reconciliation');
+    final showReports = perms.can('screens.reports');
+    final showVendorMaster = perms.can('vendor_master.view');
+    final showDeletedEntries = perms.can('gate_entry.deleted_view');
+    final showUsers = perms.can('admin.users');
+    final showRoles = perms.can('admin.roles');
     // Vehicle tracking (8): once the organisation's admin has switched it on.
-    // On the desktop sidebar the admin always sees it (to set it up).
-    final trackingOn = ref.watch(vttSettingsProvider).valueOrNull?.enabled ?? false;
+    // On the desktop sidebar whoever sets it up always sees it.
+    final trackingOn = (ref.watch(vttSettingsProvider).valueOrNull?.enabled ?? false) &&
+        perms.can('vehicle_tracking.view');
     // Stock (9): likewise, once switched on.
-    final stockOn = ref.watch(stockSettingsProvider).valueOrNull?.enabled ?? false;
-    // Supervisor (10) and Put away (11) see only their own screen; the
-    // supervisor also Vehicle Tracking when it is on.
-    final limited = role == UserRole.supervisor
-        ? <int>[10, if (trackingOn) 8]
-        : role == UserRole.putAway
-            ? const <int>[11]
-            : null;
+    final stockOn = (ref.watch(stockSettingsProvider).valueOrNull?.enabled ?? false) &&
+        perms.can('stock.view');
+    // Without the main screens (Supervisor and Put Away by default) a person
+    // sees only their own: Dock & Check (10), Put Away (11), and Vehicle
+    // Tracking when it is on.
+    final limited = perms.can('screens.gate')
+        ? null
+        : <int>[
+            if (perms.can('screens.supervisor')) 10,
+            if (perms.can('screens.put_away')) 11,
+            if (trackingOn) 8,
+          ];
     // At Gate (7) sits next to Gate Entry: vehicles waiting outside.
     final visibleIndexes = limited ??
         <int>[
@@ -62,9 +71,12 @@ class AppScaffold extends ConsumerWidget {
         ];
     // Count Sheets (6) is a sidebar item only; on the bottom bar it belongs
     // to Gate Entry, where its button lives.
-    final navigationIndex = visibleIndexes
-        .indexOf(selectedIndex == 6 ? 1 : selectedIndex)
-        .clamp(0, visibleIndexes.length - 1);
+    // (No screens at all: an admin took them all away -- the page says so.)
+    final navigationIndex = visibleIndexes.isEmpty
+        ? 0
+        : visibleIndexes
+            .indexOf(selectedIndex == 6 ? 1 : selectedIndex)
+            .clamp(0, visibleIndexes.length - 1);
 
     final device = deviceClass(context);
     final desktop = device == DeviceClass.desktop || device == DeviceClass.wide;
@@ -82,9 +94,12 @@ class AppScaffold extends ConsumerWidget {
                   showReports: showReports,
                   showVendorMaster: showVendorMaster,
                   showDeletedEntries: showDeletedEntries,
-                  showTracking: trackingOn || role == UserRole.admin,
-                  showStock: stockOn || role == UserRole.admin,
-                  showWarehouseSteps: role == UserRole.admin,
+                  showTracking: trackingOn || perms.can('vehicle_tracking.setup'),
+                  showStock: stockOn || perms.can('stock.settings'),
+                  showSupervisor: perms.can('screens.supervisor'),
+                  showPutAway: perms.can('screens.put_away'),
+                  showUsers: showUsers,
+                  showRoles: showRoles,
                   only: limited,
                   authed: session is Authenticated ? session : null,
                 ),
@@ -138,63 +153,96 @@ class AppScaffold extends ConsumerWidget {
       extendBody: true,
       body: VistarBackground(child: SafeArea(bottom: false, child: child)),
       bottomNavigationBar: _MobileNavBar(
-        selectedIndex: navigationIndex,
-        showReconciliation: showReconciliation,
-        showReports: showReports,
-        showVendorMaster: showVendorMaster,
-        showDeletedEntries: showDeletedEntries,
-        showTracking: trackingOn,
-        showStock: stockOn,
-        onSelected: (i) => onSelect(visibleIndexes[i]),
+        // Count Sheets belongs to Gate Entry on a phone (its button lives there).
+        items: [
+          ...visibleIndexes,
+          if (perms.can('screens.supervisor')) 10,
+          if (perms.can('screens.put_away')) 11,
+          if (showUsers) 12,
+          if (showRoles) 13,
+        ],
+        current: selectedIndex == 6 ? 1 : selectedIndex,
+        onSelect: onSelect,
       ),
     );
   }
 }
 
 /// Menu items by index: (icon, selected icon, sidebar label, bottom-bar label).
+/// Every screen of the shell: icon, selected icon, sidebar label, short
+/// label (phone).
 const navItems = <int, (IconData, IconData, String, String)>{
+  0: (Icons.dashboard_outlined, Icons.dashboard_rounded, 'Dashboard', 'Dashboard'),
+  1: (Icons.local_shipping_outlined, Icons.local_shipping_rounded, 'Gate Entry', 'Gate Entry'),
+  2: (Icons.rule_folder_outlined, Icons.rule_folder_rounded, 'Reconciliation', 'Reco'),
+  3: (Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'Reports', 'Reports'),
+  4: (Icons.store_outlined, Icons.store_rounded, 'Vendor Master', 'Vendors'),
+  5: (Icons.delete_sweep_outlined, Icons.delete_sweep_rounded, 'Deleted Entries', 'Deleted'),
+  6: (Icons.fact_check_outlined, Icons.fact_check_rounded, 'Count Sheets', 'Count Sheets'),
+  7: (Icons.departure_board_outlined, Icons.departure_board_rounded, 'Vehicles at Gate', 'At Gate'),
   8: (Icons.route_outlined, Icons.route_rounded, 'Vehicle Tracking', 'Trips'),
+  9: (Icons.inventory_2_outlined, Icons.inventory_2_rounded, 'Stock', 'Stock'),
   10: (Icons.fact_check_outlined, Icons.fact_check_rounded, 'Dock & Check', 'Dock & Check'),
   11: (Icons.shelves, Icons.shelves, 'Put Away', 'Put Away'),
+  12: (Icons.manage_accounts_outlined, Icons.manage_accounts_rounded, 'Users', 'Users'),
+  13: (Icons.admin_panel_settings_outlined, Icons.admin_panel_settings_rounded, 'Roles & access', 'Roles'),
 };
 
+/// Phone bottom bar: at most 5 items, every one labelled. With more screens
+/// than that, the first 4 stay and the rest go under "More" (a list with
+/// their full names).
 class _MobileNavBar extends StatelessWidget {
-  final int selectedIndex;
-  final bool showReconciliation;
-  final bool showReports;
-  final bool showVendorMaster;
-  final bool showDeletedEntries;
-  final bool showTracking;
-  final bool showStock;
-  final ValueChanged<int> onSelected;
+  final List<int> items;
+  final int current;
+  final void Function(int index) onSelect;
 
-  const _MobileNavBar({
-    required this.selectedIndex,
-    required this.showReconciliation,
-    required this.showReports,
-    required this.showVendorMaster,
-    required this.showDeletedEntries,
-    required this.showTracking,
-    required this.showStock,
-    required this.onSelected,
-  });
+  const _MobileNavBar({required this.items, required this.current, required this.onSelect});
 
-  int get _itemCount =>
-      3 +
-      [showTracking, showStock, showReconciliation, showReports, showVendorMaster, showDeletedEntries]
-          .where((shown) => shown)
-          .length;
+  static const _max = 5;
+
+  Future<void> _more(BuildContext context, List<int> rest) async {
+    final theme = Theme.of(context);
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 8),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('More', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            ),
+            for (final i in rest)
+              ListTile(
+                leading: Icon(i == current ? navItems[i]!.$2 : navItems[i]!.$1),
+                title: Text(navItems[i]!.$3),
+                selected: i == current,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(ctx).pop(i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) onSelect(picked);
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final overflow = items.length > _max;
+    final primary = overflow ? items.take(_max - 1).toList() : items;
+    final rest = overflow ? items.skip(_max - 1).toList() : const <int>[];
+    var selected = primary.indexOf(current);
+    if (selected < 0) selected = rest.contains(current) ? primary.length : 0;
+
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        border: Border(
-          top: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
+        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.06),
@@ -206,67 +254,25 @@ class _MobileNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onSelected,
-          // An admin's bar holds up to 8 items: then only the selected one
-          // shows its label, so the rest do not wrap.
-          labelBehavior: _itemCount > 6
-              ? NavigationDestinationLabelBehavior.onlyShowSelected
-              : NavigationDestinationLabelBehavior.alwaysShow,
+          selectedIndex: selected,
+          onDestinationSelected: (i) => i < primary.length ? onSelect(primary[i]) : _more(context, rest),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          height: 68,
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           indicatorColor: VistarTokens.pink.withValues(alpha: 0.16),
           destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard_rounded),
-              label: 'Dashboard',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.local_shipping_outlined),
-              selectedIcon: Icon(Icons.local_shipping_rounded),
-              label: 'Gate Entry',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.departure_board_outlined),
-              selectedIcon: Icon(Icons.departure_board_rounded),
-              label: 'At Gate',
-            ),
-            if (showTracking)
-              const NavigationDestination(
-                icon: Icon(Icons.route_outlined),
-                selectedIcon: Icon(Icons.route_rounded),
-                label: 'Trips',
+            for (final i in primary)
+              NavigationDestination(
+                icon: Icon(navItems[i]!.$1),
+                selectedIcon: Icon(navItems[i]!.$2),
+                label: navItems[i]!.$4,
               ),
-            if (showStock)
+            if (overflow)
               const NavigationDestination(
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2_rounded),
-                label: 'Stock',
-              ),
-            if (showReconciliation)
-              const NavigationDestination(
-                icon: Icon(Icons.rule_folder_outlined),
-                selectedIcon: Icon(Icons.rule_folder_rounded),
-                label: 'Reco',
-              ),
-            if (showReports)
-              const NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart_rounded),
-                label: 'Reports',
-              ),
-            if (showVendorMaster)
-              const NavigationDestination(
-                icon: Icon(Icons.store_outlined),
-                selectedIcon: Icon(Icons.store_rounded),
-                label: 'Vendors',
-              ),
-            if (showDeletedEntries)
-              const NavigationDestination(
-                icon: Icon(Icons.delete_sweep_outlined),
-                selectedIcon: Icon(Icons.delete_sweep_rounded),
-                label: 'Deleted',
+                icon: Icon(Icons.menu_rounded),
+                selectedIcon: Icon(Icons.menu_open_rounded),
+                label: 'More',
               ),
           ],
         ),
@@ -284,7 +290,10 @@ class _DesktopSidebar extends StatelessWidget {
   final bool showDeletedEntries;
   final bool showTracking;
   final bool showStock;
-  final bool showWarehouseSteps;
+  final bool showSupervisor;
+  final bool showPutAway;
+  final bool showUsers;
+  final bool showRoles;
   final List<int>? only;
   final Authenticated? authed;
 
@@ -297,7 +306,10 @@ class _DesktopSidebar extends StatelessWidget {
     required this.showDeletedEntries,
     required this.showTracking,
     required this.showStock,
-    required this.showWarehouseSteps,
+    required this.showSupervisor,
+    required this.showPutAway,
+    required this.showUsers,
+    required this.showRoles,
     required this.only,
     required this.authed,
   });
@@ -432,7 +444,8 @@ class _DesktopSidebar extends StatelessWidget {
                   isSelected: selectedIndex == 6,
                   onTap: () => onSelect(6),
                 ),
-                if (showWarehouseSteps) ...[_item(10), _item(11)],
+                if (showSupervisor) _item(10),
+                if (showPutAway) _item(11),
                 if (showReconciliation) ...[
                   const SizedBox(height: 22),
                   const _SectionLabel(label: 'RECONCILIATION'),
@@ -455,9 +468,11 @@ class _DesktopSidebar extends StatelessWidget {
                     onTap: () => onSelect(3),
                   ),
                 ],
-                if (showVendorMaster) ...[
+                if (showVendorMaster || showDeletedEntries || showUsers || showRoles) ...[
                   const SizedBox(height: 22),
                   const _SectionLabel(label: 'ADMIN'),
+                ],
+                if (showVendorMaster) ...[
                   _SidebarItem(
                     icon: Icons.store_outlined,
                     activeIcon: Icons.store_rounded,
@@ -466,11 +481,7 @@ class _DesktopSidebar extends StatelessWidget {
                     onTap: () => onSelect(4),
                   ),
                 ],
-                if (showDeletedEntries) ...[
-                  if (!showVendorMaster) ...[
-                    const SizedBox(height: 22),
-                    const _SectionLabel(label: 'ADMIN'),
-                  ],
+                if (showDeletedEntries)
                   _SidebarItem(
                     icon: Icons.delete_sweep_outlined,
                     activeIcon: Icons.delete_sweep_rounded,
@@ -478,7 +489,7 @@ class _DesktopSidebar extends StatelessWidget {
                     isSelected: selectedIndex == 5,
                     onTap: () => onSelect(5),
                   ),
-                  // Users (12): admin only, like Deleted Entries.
+                if (showUsers)
                   _SidebarItem(
                     icon: Icons.manage_accounts_outlined,
                     activeIcon: Icons.manage_accounts_rounded,
@@ -486,7 +497,15 @@ class _DesktopSidebar extends StatelessWidget {
                     isSelected: selectedIndex == 12,
                     onTap: () => onSelect(12),
                   ),
-                ],
+                // Roles & access (13): what each role may do.
+                if (showRoles)
+                  _SidebarItem(
+                    icon: Icons.admin_panel_settings_outlined,
+                    activeIcon: Icons.admin_panel_settings_rounded,
+                    label: 'Roles & access',
+                    isSelected: selectedIndex == 13,
+                    onTap: () => onSelect(13),
+                  ),
               ],
             ),
           ),

@@ -9,9 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 import 'controllers/gate_entry_form_controller.dart';
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
+import '../../../core/auth/permissions.dart';
 import '../../../core/config/env.dart';
 import '../../../core/network/api_response.dart';
 import '../../../core/ui/responsive.dart';
@@ -1400,8 +1398,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   bool get _canBackdate {
     if (!Env.enableBackdatedGateEntry) return false;
     if (widget.initialEntry != null || widget.appendTo != null) return false;
-    final session = ref.read(sessionControllerProvider);
-    return session is Authenticated && session.role == UserRole.admin;
+    return ref.read(permissionsProvider).can('gate_entry.backdate');
   }
 
   /// Start of the financial year currently open (1 April - 31 March), which

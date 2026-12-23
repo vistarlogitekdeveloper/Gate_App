@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
 import '../../../core/auth/user_role.dart';
@@ -53,11 +54,9 @@ class _GateEntryDetailSecurityView extends ConsumerStatefulWidget {
 }
 
 class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSecurityView> {
-  bool _canEdit(UserRole? role) {
-    return role == UserRole.warehouseManager ||
-        role == UserRole.whMgr ||
-        role == UserRole.admin;
-  }
+  // Roles & access decides each button (the server checks the same).
+  Permissions get _perms => ref.watch(permissionsProvider);
+  bool _canEdit(UserRole? role) => _perms.can('gate_entry.edit');
 
   // "Not for Cytiva" — the entry is outside the GRN process, so reconciliation
   // stops counting it as a GRN that is still outstanding. Held here rather
@@ -323,7 +322,7 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
               tooltip: 'Edit Gate Entry',
               onPressed: () => _openEditPage(context, state.entry!),
             ),
-          if (state.entry != null && role == UserRole.admin)
+          if (state.entry != null && _perms.can('gate_entry.delete'))
             IconButton(
               icon: const Icon(Icons.delete_outline),
               tooltip: 'Delete Gate Entry',
@@ -739,25 +738,20 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
       BuildContext context, GateEntry entry, UserRole? role) {
     final status = entry.status;
     final canEdit = _canEdit(role);
-    final canVerify =
-        role == UserRole.warehouseExecutive || role.isAdminOrWarehouseManager;
-    final canApprove = role == UserRole.warehouseManager ||
-        role == UserRole.admin ||
-        role == UserRole.whMgr;
-    final canClose = canApprove;
+    final canVerify = _perms.can('gate_entry.verify');
+    final canApprove = _perms.can('gate_entry.approve');
+    final canClose = _perms.can('gate_entry.close');
 
     final showVerify = status == 'inward_created' && canVerify;
     final showApprove = status == 'verification_pending' && canApprove;
     final showClose = status == 'approved' && canClose;
     final showEdit = canEdit;
-    final showDelete = role == UserRole.admin;
+    final showDelete = _perms.can('gate_entry.delete');
     // Outward entries too (KB, 2026-11-14): QR Dispatch makes one per
     // delivery challan and the guard gates the vehicle out on it.
     final showGateOut = entry.gateOutTimestamp == null &&
         status != 'closed' &&
-        (role == UserRole.gateSecurity ||
-            role == UserRole.warehouseExecutive ||
-            role.isAdminOrWarehouseManager);
+        _perms.can('gate_entry.gate_out');
 
     if (!showVerify &&
         !showApprove &&
