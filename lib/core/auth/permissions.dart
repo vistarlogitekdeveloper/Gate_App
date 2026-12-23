@@ -49,6 +49,8 @@ const Map<UserRole, Set<String>> kRoleDefaults = {
     'gate_entry.grn_exempt',
     'gate_entry.delete',
     'gate_entry.deleted_view',
+    'gate_entry.release_blocked',
+    'gate_entry.blocked_list',
     'reconciliation.view',
     'reconciliation.run',
     'reconciliation.sap_upload',

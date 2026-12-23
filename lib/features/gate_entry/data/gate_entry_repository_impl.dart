@@ -9,6 +9,7 @@ import '../domain/gate_entry_repository.dart';
 import '../domain/models/attachment.dart';
 import '../domain/models/count_sheet.dart';
 import '../domain/models/deleted_gate_entry.dart';
+import '../../approvals/data/approvals_repository.dart';
 import '../../vendor/domain/models/vendor_po_material.dart';
 import '../domain/models/gate_entry.dart';
 import '../domain/models/gate_entry_item.dart';
@@ -175,6 +176,15 @@ class GateEntryRepositoryImpl implements GateEntryRepository {
       }
 
       final data = response['data'];
+      // A blocked material: stored, waiting for the admin; nothing created.
+      final held = EntryHeldForApproval.fromCreate(data);
+      if (held != null) {
+        return ApiResponse<GateEntry>(
+          success: false,
+          message: message,
+          error: ApiError(message: message, details: held),
+        );
+      }
       GateEntry? parsed;
 
       if (data is Map<String, dynamic>) {
