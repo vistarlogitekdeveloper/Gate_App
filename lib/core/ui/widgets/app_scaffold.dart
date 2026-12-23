@@ -6,6 +6,8 @@ import '../../auth/session_state.dart';
 import '../../auth/permissions.dart';
 import '../../../features/vehicle_tracking/data/vtt_repository.dart';
 import '../../../features/stock/data/stock_repository.dart';
+import '../../../features/approvals/data/approvals_repository.dart';
+import '../../../features/approvals/presentation/approval_notice.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import 'logout_action.dart';
@@ -46,6 +48,15 @@ class AppScaffold extends ConsumerWidget {
     // Stock (9): likewise, once switched on.
     final stockOn = (ref.watch(stockSettingsProvider).valueOrNull?.enabled ?? false) &&
         perms.can('stock.view');
+    // Approvals (14) and Blocked Materials (15): where the organisation has
+    // blocked materials on. Approvals is for those who decide, and for those
+    // whose entries wait there.
+    final approvals = ref.watch(approvalStatusProvider);
+    final showApprovals = approvals.enabled &&
+        perms.canAny(const ['gate_entry.create', 'gate_entry.release_blocked']);
+    final showBlockedList = approvals.enabled && perms.can('gate_entry.blocked_list');
+    final badges = {if (approvals.badge > 0) 14: approvals.badge};
+    final child = ApprovalNotice(onOpen: () => onSelect(14), child: this.child);
     // Without the main screens (Supervisor and Put Away by default) a person
     // sees only their own: Dock & Check (10), Put Away (11), and Vehicle
     // Tracking when it is on.
@@ -55,6 +66,7 @@ class AppScaffold extends ConsumerWidget {
             if (perms.can('screens.supervisor')) 10,
             if (perms.can('screens.put_away')) 11,
             if (trackingOn) 8,
+            if (approvals.enabled && perms.can('gate_entry.release_blocked')) 14,
           ];
     // At Gate (7) sits next to Gate Entry: vehicles waiting outside.
     final visibleIndexes = limited ??
@@ -62,11 +74,13 @@ class AppScaffold extends ConsumerWidget {
           0,
           1,
           7,
+          if (showApprovals) 14,
           if (trackingOn) 8,
           if (stockOn) 9,
           if (showReconciliation) 2,
           if (showReports) 3,
           if (showVendorMaster) 4,
+          if (showBlockedList) 15,
           if (showDeletedEntries) 5,
         ];
     // Count Sheets (6) is a sidebar item only; on the bottom bar it belongs
@@ -100,6 +114,9 @@ class AppScaffold extends ConsumerWidget {
                   showPutAway: perms.can('screens.put_away'),
                   showUsers: showUsers,
                   showRoles: showRoles,
+                  showApprovals: showApprovals,
+                  showBlockedList: showBlockedList,
+                  badges: badges,
                   only: limited,
                   authed: session is Authenticated ? session : null,
                 ),
@@ -139,8 +156,8 @@ class AppScaffold extends ConsumerWidget {
           destinations: [
             for (final i in limited)
               NavigationDestination(
-                icon: Icon(navItems[i]!.$1),
-                selectedIcon: Icon(navItems[i]!.$2),
+                icon: _badged(badges[i], Icon(navItems[i]!.$1)),
+                selectedIcon: _badged(badges[i], Icon(navItems[i]!.$2)),
                 label: navItems[i]!.$4,
               ),
           ],
@@ -161,6 +178,7 @@ class AppScaffold extends ConsumerWidget {
           if (showUsers) 12,
           if (showRoles) 13,
         ],
+        badges: badges,
         current: selectedIndex == 6 ? 1 : selectedIndex,
         onSelect: onSelect,
       ),
@@ -186,17 +204,24 @@ const navItems = <int, (IconData, IconData, String, String)>{
   11: (Icons.shelves, Icons.shelves, 'Put Away', 'Put Away'),
   12: (Icons.manage_accounts_outlined, Icons.manage_accounts_rounded, 'Users', 'Users'),
   13: (Icons.admin_panel_settings_outlined, Icons.admin_panel_settings_rounded, 'Roles & access', 'Roles'),
+  14: (Icons.approval_outlined, Icons.approval_rounded, 'Approvals', 'Approvals'),
+  15: (Icons.block_outlined, Icons.block_rounded, 'Blocked Materials', 'Blocked'),
 };
+
+/// [icon] with a count on it; just the icon when there is nothing to count.
+Widget _badged(int? count, Widget icon) =>
+    count == null ? icon : Badge.count(count: count, child: icon);
 
 /// Phone bottom bar: at most 5 items, every one labelled. With more screens
 /// than that, the first 4 stay and the rest go under "More" (a list with
 /// their full names).
 class _MobileNavBar extends StatelessWidget {
   final List<int> items;
+  final Map<int, int> badges;
   final int current;
   final void Function(int index) onSelect;
 
-  const _MobileNavBar({required this.items, required this.current, required this.onSelect});
+  const _MobileNavBar({required this.items, this.badges = const {}, required this.current, required this.onSelect});
 
   static const _max = 5;
 
@@ -216,7 +241,7 @@ class _MobileNavBar extends StatelessWidget {
             ),
             for (final i in rest)
               ListTile(
-                leading: Icon(i == current ? navItems[i]!.$2 : navItems[i]!.$1),
+                leading: _badged(badges[i], Icon(i == current ? navItems[i]!.$2 : navItems[i]!.$1)),
                 title: Text(navItems[i]!.$3),
                 selected: i == current,
                 trailing: const Icon(Icons.chevron_right),
@@ -236,6 +261,9 @@ class _MobileNavBar extends StatelessWidget {
     final overflow = items.length > _max;
     final primary = overflow ? items.take(_max - 1).toList() : items;
     final rest = overflow ? items.skip(_max - 1).toList() : const <int>[];
+    // A count on a screen under More shows on More.
+    final inRest = rest.fold<int>(0, (n, i) => n + (badges[i] ?? 0));
+    final restCount = inRest == 0 ? null : inRest;
     var selected = primary.indexOf(current);
     if (selected < 0) selected = rest.contains(current) ? primary.length : 0;
 
@@ -264,14 +292,14 @@ class _MobileNavBar extends StatelessWidget {
           destinations: [
             for (final i in primary)
               NavigationDestination(
-                icon: Icon(navItems[i]!.$1),
-                selectedIcon: Icon(navItems[i]!.$2),
+                icon: _badged(badges[i], Icon(navItems[i]!.$1)),
+                selectedIcon: _badged(badges[i], Icon(navItems[i]!.$2)),
                 label: navItems[i]!.$4,
               ),
             if (overflow)
-              const NavigationDestination(
-                icon: Icon(Icons.menu_rounded),
-                selectedIcon: Icon(Icons.menu_open_rounded),
+              NavigationDestination(
+                icon: _badged(restCount, const Icon(Icons.menu_rounded)),
+                selectedIcon: _badged(restCount, const Icon(Icons.menu_open_rounded)),
                 label: 'More',
               ),
           ],
@@ -294,6 +322,9 @@ class _DesktopSidebar extends StatelessWidget {
   final bool showPutAway;
   final bool showUsers;
   final bool showRoles;
+  final bool showApprovals;
+  final bool showBlockedList;
+  final Map<int, int> badges;
   final List<int>? only;
   final Authenticated? authed;
 
@@ -310,6 +341,9 @@ class _DesktopSidebar extends StatelessWidget {
     required this.showPutAway,
     required this.showUsers,
     required this.showRoles,
+    required this.showApprovals,
+    required this.showBlockedList,
+    required this.badges,
     required this.only,
     required this.authed,
   });
@@ -318,6 +352,7 @@ class _DesktopSidebar extends StatelessWidget {
         icon: navItems[i]!.$1,
         activeIcon: navItems[i]!.$2,
         label: navItems[i]!.$3,
+        count: badges[i],
         isSelected: selectedIndex == i,
         onTap: () => onSelect(i),
       );
@@ -421,6 +456,7 @@ class _DesktopSidebar extends StatelessWidget {
                   isSelected: selectedIndex == 7,
                   onTap: () => onSelect(7),
                 ),
+                if (showApprovals) _item(14),
                 if (showTracking)
                   _SidebarItem(
                     icon: Icons.route_outlined,
@@ -468,7 +504,7 @@ class _DesktopSidebar extends StatelessWidget {
                     onTap: () => onSelect(3),
                   ),
                 ],
-                if (showVendorMaster || showDeletedEntries || showUsers || showRoles) ...[
+                if (showVendorMaster || showBlockedList || showDeletedEntries || showUsers || showRoles) ...[
                   const SizedBox(height: 22),
                   const _SectionLabel(label: 'ADMIN'),
                 ],
@@ -481,6 +517,7 @@ class _DesktopSidebar extends StatelessWidget {
                     onTap: () => onSelect(4),
                   ),
                 ],
+                if (showBlockedList) _item(15),
                 if (showDeletedEntries)
                   _SidebarItem(
                     icon: Icons.delete_sweep_outlined,
@@ -651,6 +688,7 @@ class _SidebarItem extends StatefulWidget {
   final IconData icon;
   final IconData activeIcon;
   final String label;
+  final int? count;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -658,6 +696,7 @@ class _SidebarItem extends StatefulWidget {
     required this.icon,
     required this.activeIcon,
     required this.label,
+    this.count,
     required this.isSelected,
     required this.onTap,
   });
@@ -732,6 +771,7 @@ class _SidebarItemState extends State<_SidebarItem> {
                     ),
                   ),
                 ),
+                if (widget.count != null) Badge.count(count: widget.count!),
               ],
             ),
           ),

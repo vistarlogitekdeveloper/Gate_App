@@ -30,6 +30,8 @@ import 'widgets/e_invoice_qr_scanner_page.dart';
 import 'widgets/scan_review_sheet.dart';
 import 'widgets/search_picker_dialog.dart';
 import 'count_sheet_print.dart';
+import '../../approvals/data/approvals_repository.dart';
+import '../../approvals/presentation/held_dialog.dart';
 import '../../vehicle_reports/data/vehicle_report_repository.dart';
 import '../../vehicle_reports/domain/vehicle_report.dart';
 
@@ -1715,6 +1717,10 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
 
         if (!mounted) return;
         Navigator.of(context).pop();
+      } on EntryHeldForApproval catch (held) {
+        if (!mounted) return;
+        await showHeldDialog(context, held);
+        if (mounted) Navigator.of(context).pop();
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
