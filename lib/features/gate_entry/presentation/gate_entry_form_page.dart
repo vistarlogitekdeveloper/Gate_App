@@ -301,6 +301,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     if (widget.initialEntry != null) {
       final entry = widget.initialEntry!;
       _addChallanField(initialValue: entry.challanNo);
+      _challanFields.first.documentDateController.text = entry.documentDate ?? '';
       _allowAlphaNumericChallan =
           !RegExp(r'^\d+$').hasMatch(entry.challanNo.trim());
       _vendorCodeCtrl.text = entry.vendorCode;
@@ -319,8 +320,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         _quantityCtrl.text = first.challanQty.toString();
         _challanFields.first.poNumberController.text = first.poNumber;
         _challanFields.first.partNumberController.text = first.materialCode;
-        _challanFields.first.quantityController.text =
-            first.challanQty.toString();
+        _challanFields.first.quantityController.text = _shownQty(first.challanQty);
         _challanFields.first.uomController.text =
             first.uom.isNotEmpty ? first.uom : 'EA';
         // Every further item line of this invoice, so saving keeps them (the
@@ -329,7 +329,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
           _addChallanField(
             initialPoNumber: item.poNumber,
             initialPartNumber: item.materialCode,
-            initialQuantity: item.challanQty.toString(),
+            initialQuantity: _shownQty(item.challanQty),
             initialUom: item.uom.isNotEmpty ? item.uom : 'EA',
           );
         }
@@ -1660,6 +1660,9 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     }
     return entries;
   }
+
+  /// A quantity left empty is stored as 0: shown as empty again.
+  static String _shownQty(num qty) => qty == 0 ? '' : qty.toString();
 
   /// The save button is at the bottom: bring the topmost red field into view.
   void _showFirst(Set<FormFieldState<Object?>> invalid) {

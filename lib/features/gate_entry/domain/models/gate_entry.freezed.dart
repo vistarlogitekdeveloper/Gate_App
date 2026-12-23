@@ -37,8 +37,12 @@ mixin _$GateEntry {
   String? get gateOutBy => throw _privateConstructorUsedError;
   String? get createdBy => throw _privateConstructorUsedError;
   int? get noOfLineItems => throw _privateConstructorUsedError;
-  String? get remark => throw _privateConstructorUsedError;
-  String? get countSheetNo => throw _privateConstructorUsedError;
+  String? get remark =>
+      throw _privateConstructorUsedError; // The count sheet this entry was saved on (one per vehicle save, shared
+// by its invoices). Null for entries from before count sheets existed.
+  String? get countSheetNo =>
+      throw _privateConstructorUsedError; // Invoice date, YYYY-MM-DD.
+  String? get documentDate => throw _privateConstructorUsedError;
 
   /// Serializes this GateEntry to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -74,7 +78,8 @@ abstract class $GateEntryCopyWith<$Res> {
       String? createdBy,
       int? noOfLineItems,
       String? remark,
-      String? countSheetNo});
+      String? countSheetNo,
+      String? documentDate});
 }
 
 /// @nodoc
@@ -111,6 +116,7 @@ class _$GateEntryCopyWithImpl<$Res, $Val extends GateEntry>
     Object? noOfLineItems = freezed,
     Object? remark = freezed,
     Object? countSheetNo = freezed,
+    Object? documentDate = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -189,6 +195,10 @@ class _$GateEntryCopyWithImpl<$Res, $Val extends GateEntry>
           ? _value.countSheetNo
           : countSheetNo // ignore: cast_nullable_to_non_nullable
               as String?,
+      documentDate: freezed == documentDate
+          ? _value.documentDate
+          : documentDate // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -220,7 +230,8 @@ abstract class _$$GateEntryImplCopyWith<$Res>
       String? createdBy,
       int? noOfLineItems,
       String? remark,
-      String? countSheetNo});
+      String? countSheetNo,
+      String? documentDate});
 }
 
 /// @nodoc
@@ -255,6 +266,7 @@ class __$$GateEntryImplCopyWithImpl<$Res>
     Object? noOfLineItems = freezed,
     Object? remark = freezed,
     Object? countSheetNo = freezed,
+    Object? documentDate = freezed,
   }) {
     return _then(_$GateEntryImpl(
       id: null == id
@@ -333,6 +345,10 @@ class __$$GateEntryImplCopyWithImpl<$Res>
           ? _value.countSheetNo
           : countSheetNo // ignore: cast_nullable_to_non_nullable
               as String?,
+      documentDate: freezed == documentDate
+          ? _value.documentDate
+          : documentDate // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -359,7 +375,8 @@ class _$GateEntryImpl implements _GateEntry {
       this.createdBy,
       this.noOfLineItems,
       this.remark,
-      this.countSheetNo})
+      this.countSheetNo,
+      this.documentDate})
       : _items = items;
 
   factory _$GateEntryImpl.fromJson(Map<String, dynamic> json) =>
@@ -411,12 +428,17 @@ class _$GateEntryImpl implements _GateEntry {
   final int? noOfLineItems;
   @override
   final String? remark;
+// The count sheet this entry was saved on (one per vehicle save, shared
+// by its invoices). Null for entries from before count sheets existed.
   @override
   final String? countSheetNo;
+// Invoice date, YYYY-MM-DD.
+  @override
+  final String? documentDate;
 
   @override
   String toString() {
-    return 'GateEntry(id: $id, gateEntryNo: $gateEntryNo, gateMovement: $gateMovement, challanNo: $challanNo, lrNumber: $lrNumber, transporterName: $transporterName, vehicleNo: $vehicleNo, driverContactNo: $driverContactNo, vendorCode: $vendorCode, vendorName: $vendorName, items: $items, status: $status, gateTimestamp: $gateTimestamp, gateOutTimestamp: $gateOutTimestamp, gateOutBy: $gateOutBy, createdBy: $createdBy, noOfLineItems: $noOfLineItems, remark: $remark, countSheetNo: $countSheetNo)';
+    return 'GateEntry(id: $id, gateEntryNo: $gateEntryNo, gateMovement: $gateMovement, challanNo: $challanNo, lrNumber: $lrNumber, transporterName: $transporterName, vehicleNo: $vehicleNo, driverContactNo: $driverContactNo, vendorCode: $vendorCode, vendorName: $vendorName, items: $items, status: $status, gateTimestamp: $gateTimestamp, gateOutTimestamp: $gateOutTimestamp, gateOutBy: $gateOutBy, createdBy: $createdBy, noOfLineItems: $noOfLineItems, remark: $remark, countSheetNo: $countSheetNo, documentDate: $documentDate)';
   }
 
   @override
@@ -457,32 +479,36 @@ class _$GateEntryImpl implements _GateEntry {
                 other.noOfLineItems == noOfLineItems) &&
             (identical(other.remark, remark) || other.remark == remark) &&
             (identical(other.countSheetNo, countSheetNo) ||
-                other.countSheetNo == countSheetNo));
+                other.countSheetNo == countSheetNo) &&
+            (identical(other.documentDate, documentDate) ||
+                other.documentDate == documentDate));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
-      runtimeType,
-      id,
-      gateEntryNo,
-      gateMovement,
-      challanNo,
-      lrNumber,
-      transporterName,
-      vehicleNo,
-      driverContactNo,
-      vendorCode,
-      vendorName,
-      const DeepCollectionEquality().hash(_items),
-      status,
-      gateTimestamp,
-      gateOutTimestamp,
-      gateOutBy,
-      createdBy,
-      noOfLineItems,
-      remark,
-      countSheetNo);
+  int get hashCode => Object.hashAll([
+        runtimeType,
+        id,
+        gateEntryNo,
+        gateMovement,
+        challanNo,
+        lrNumber,
+        transporterName,
+        vehicleNo,
+        driverContactNo,
+        vendorCode,
+        vendorName,
+        const DeepCollectionEquality().hash(_items),
+        status,
+        gateTimestamp,
+        gateOutTimestamp,
+        gateOutBy,
+        createdBy,
+        noOfLineItems,
+        remark,
+        countSheetNo,
+        documentDate
+      ]);
 
   /// Create a copy of GateEntry
   /// with the given fields replaced by the non-null parameter values.
@@ -520,7 +546,8 @@ abstract class _GateEntry implements GateEntry {
       final String? createdBy,
       final int? noOfLineItems,
       final String? remark,
-      final String? countSheetNo}) = _$GateEntryImpl;
+      final String? countSheetNo,
+      final String? documentDate}) = _$GateEntryImpl;
 
   factory _GateEntry.fromJson(Map<String, dynamic> json) =
       _$GateEntryImpl.fromJson;
@@ -560,9 +587,13 @@ abstract class _GateEntry implements GateEntry {
   @override
   int? get noOfLineItems;
   @override
-  String? get remark;
+  String?
+      get remark; // The count sheet this entry was saved on (one per vehicle save, shared
+// by its invoices). Null for entries from before count sheets existed.
   @override
-  String? get countSheetNo;
+  String? get countSheetNo; // Invoice date, YYYY-MM-DD.
+  @override
+  String? get documentDate;
 
   /// Create a copy of GateEntry
   /// with the given fields replaced by the non-null parameter values.

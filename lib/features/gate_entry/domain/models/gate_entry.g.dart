@@ -33,6 +33,7 @@ _$GateEntryImpl _$$GateEntryImplFromJson(Map<String, dynamic> json) =>
       noOfLineItems: (json['noOfLineItems'] as num?)?.toInt(),
       remark: json['remark'] as String?,
       countSheetNo: json['countSheetNo'] as String?,
+      documentDate: json['documentDate'] as String?,
     );
 
 Map<String, dynamic> _$$GateEntryImplToJson(_$GateEntryImpl instance) =>
@@ -56,6 +57,7 @@ Map<String, dynamic> _$$GateEntryImplToJson(_$GateEntryImpl instance) =>
       'noOfLineItems': instance.noOfLineItems,
       'remark': instance.remark,
       'countSheetNo': instance.countSheetNo,
+      'documentDate': instance.documentDate,
     };
 
 const _$GateMovementEnumMap = {

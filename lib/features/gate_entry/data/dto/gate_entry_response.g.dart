@@ -28,6 +28,7 @@ GateEntryResponse _$GateEntryResponseFromJson(Map<String, dynamic> json) =>
       noOfLineItems: (json['noOfLineItems'] as num?)?.toInt(),
       remark: json['remark'] as String?,
       countSheetNo: json['countSheetNo'] as String?,
+      documentDate: json['documentDate'] as String?,
     );
 
 Map<String, dynamic> _$GateEntryResponseToJson(GateEntryResponse instance) =>
@@ -50,4 +51,5 @@ Map<String, dynamic> _$GateEntryResponseToJson(GateEntryResponse instance) =>
       'noOfLineItems': instance.noOfLineItems,
       'remark': instance.remark,
       'countSheetNo': instance.countSheetNo,
+      'documentDate': instance.documentDate,
     };

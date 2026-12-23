@@ -30,6 +30,8 @@ class GateEntry with _$GateEntry {
     // The count sheet this entry was saved on (one per vehicle save, shared
     // by its invoices). Null for entries from before count sheets existed.
     String? countSheetNo,
+    // Invoice date, YYYY-MM-DD.
+    String? documentDate,
   }) = _GateEntry;
 
   factory GateEntry.fromJson(Map<String, dynamic> json) =>
