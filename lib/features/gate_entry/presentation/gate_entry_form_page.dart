@@ -81,6 +81,7 @@ class _ChallanFieldState {
   // vendor master and fills in its vendor and material.
   final FocusNode poFocusNode;
   final FocusNode partFocusNode;
+  final materialKey = GlobalKey<FormFieldState<String>>();
 
   // Blocked material: what the server said about [materialSeen], and whether
   // the guard chose to send the entry to the admin. Any other text starts over.
@@ -691,6 +692,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     final code = f.materialCode;
     if (code == f.materialSeen) return;
     f.materialSeen = code;
+    // "Enter the material number" is about the text before.
+    f.materialKey.currentState?.clearError();
     f.materialBlocked = false;
     f.approvalAsked = false;
     f.materialDebounce?.cancel();
@@ -1429,6 +1432,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         : _materialHint(f);
     final required = _materialRequired;
     return TextFormField(
+      key: f.materialKey,
       controller: f.partNumberController,
       focusNode: f.partFocusNode,
       decoration: InputDecoration(
@@ -1657,6 +1661,14 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     return entries;
   }
 
+  /// The save button is at the bottom: bring the topmost red field into view.
+  void _showFirst(Set<FormFieldState<Object?>> invalid) {
+    double top(FormFieldState<Object?> f) => (f.context.findRenderObject()! as RenderBox).localToGlobal(Offset.zero).dy;
+    if (invalid.isEmpty) return;
+    final first = invalid.reduce((a, b) => top(a) <= top(b) ? a : b);
+    Scrollable.ensureVisible(first.context, alignment: 0.2, duration: const Duration(milliseconds: 300));
+  }
+
   Future<void> _submit({bool printAfter = false}) async {
     if (_hasAnyChallanChecking()) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1667,7 +1679,9 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     if (!await _blockedMaterialsCleared() || !mounted) return;
 
     final challanNos = _currentChallanNos();
-    if (_formKey.currentState!.validate()) {
+    final invalid = _formKey.currentState!.validateGranularly();
+    _showFirst(invalid);
+    if (invalid.isEmpty) {
       if (challanNos.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('At least one challan is required')),

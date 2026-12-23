@@ -216,6 +216,27 @@ void main() {
     }
   });
 
+  testWidgets('a refused save shows the red field; its message goes as soon as a number is entered', (t) async {
+    await open(t, const ApprovalStatus(enabled: true, materialRequired: true, known: true));
+    await fillRest(t);
+    t.view.physicalSize = const Size(900, 600);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Confirm Gate Entry'));
+    await t.pumpAndSettle();
+    expect(_material.hitTestable(), findsNothing);
+    await tapButton(t, 'Confirm Gate Entry');
+    expect(find.text('Enter the material number').hitTestable(), findsOneWidget);
+
+    await material(t, 'K026675');
+    await t.tap(find.text('Close'));
+    await t.pumpAndSettle();
+    expect(find.text('Enter the material number'), findsNothing);
+    expect(find.text('Blocked material. Enter another one.'), findsOneWidget);
+    await material(t, 'FREE1');
+    expect(find.text('Enter the material number'), findsNothing);
+    expect(find.text('Blocked material. Enter another one.'), findsNothing);
+  });
+
   testWidgets('elsewhere it stays optional', (t) async {
     await open(t, const ApprovalStatus(known: true));
     expect(find.text('Material / Part Number (Optional)'), findsOneWidget);
