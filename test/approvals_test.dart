@@ -33,7 +33,7 @@ Map<String, dynamic> heldJson({String status = 'pending', String? remark}) => {
       if (status != 'pending') 'decidedAt': '2026-12-23T06:00:00.000Z',
       'decisionRemark': remark,
       'gateEntryNos': status == 'approved' ? ['GE-1'] : [],
-      'countSheetNo': status == 'approved' ? '00012' : null,
+      'countSheetNo': '00012',
     };
 
 /// Answers from memory; keeps what it was asked to do.
@@ -93,6 +93,7 @@ void main() {
     final held = EntryHeldForApproval.fromCreate({'held': true, 'heldEntry': heldJson()});
     expect(held!.heldEntryId, 'h1');
     expect(held.materials, ['K026675']);
+    expect(held.countSheetNo, '00012');
     expect(EntryHeldForApproval.fromCreate({'id': 'x'}), isNull);
     expect(EntryHeldForApproval.fromCreate([{'id': 'x'}]), isNull);
     expect(EntryHeldForApproval.fromCreate(null), isNull);
@@ -119,6 +120,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Pending (1)'), findsOneWidget);
     expect(find.textContaining('K026675'), findsOneWidget);
+    expect(find.text('Count Sheet 00012'), findsOneWidget);
     await t.ensureVisible(find.widgetWithText(FilledButton, 'Approve'));
     await t.tap(find.widgetWithText(FilledButton, 'Approve'));
     await t.pumpAndSettle();
@@ -126,7 +128,7 @@ void main() {
     await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Approve')));
     await t.pumpAndSettle();
     expect(repo.calls, ['approve h1 "OK for this lot"']);
-    expect(find.textContaining('Count Sheet 00012'), findsOneWidget);
+    expect(find.text('MH12AB1234 approved. Count Sheet 00012'), findsOneWidget);
   });
 
   testWidgets('an approval the server refuses stays open and says why', (t) async {
@@ -136,6 +138,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Already rejected by Asha.'), findsOneWidget);
     expect(find.byType(DecideDialog), findsOneWidget);
+  });
+
+  testWidgets('a rejected entry says its count sheet number was not used', (t) async {
+    await t.pumpWidget(_app(_Repo(const ApprovalStatus(enabled: true, canDecide: true)), const ApprovalsPage()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Rejected (1)'));
+    await t.pumpAndSettle();
+    expect(find.text('Count Sheet 00012 (not used)'), findsOneWidget);
   });
 
   testWidgets('a guard sees the entries but no Approve or Reject', (t) async {
@@ -197,7 +207,7 @@ void main() {
     await t.pumpWidget(MaterialApp(
       home: Builder(
         builder: (c) => TextButton(
-          onPressed: () => showHeldDialog(c, const EntryHeldForApproval('h1', ['K026675'], photoFailed: true)),
+          onPressed: () => showHeldDialog(c, const EntryHeldForApproval('h1', ['K026675'], photoFailed: true, countSheetNo: '00012')),
           child: const Text('go'),
         ),
       ),
@@ -206,6 +216,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Sent to the admin for approval'), findsOneWidget);
     expect(find.text('Blocked material: K026675'), findsOneWidget);
+    expect(find.text('Count Sheet No. 00012'), findsOneWidget);
     expect(find.textContaining('photo could not be uploaded'), findsOneWidget);
   });
 }
