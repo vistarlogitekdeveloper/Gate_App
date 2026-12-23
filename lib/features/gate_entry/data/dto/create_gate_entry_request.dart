@@ -71,6 +71,7 @@ class CreateGateEntryRequest {
     this.countSheetId,
     this.appendToCountSheet,
     this.vehicleReportId,
+    this.requestApproval,
   });
 
   final String gateMovement;
@@ -105,6 +106,10 @@ class CreateGateEntryRequest {
   /// The "At Gate" report (driver's QR form) this entry is for; it then
   /// leaves the waiting list.
   final String? vehicleReportId;
+
+  /// The guard chose "Send for approval" for a blocked material. False: a
+  /// blocked material is refused by the server, nothing is stored.
+  final bool? requestApproval;
 
   factory CreateGateEntryRequest.fromJson(Map<String, dynamic> json) {
     return CreateGateEntryRequest(
@@ -141,6 +146,7 @@ class CreateGateEntryRequest {
           json, const ['appendToCountSheet', 'append_to_count_sheet']),
       vehicleReportId: _readNullableString(
           json, const ['vehicleReportId', 'vehicle_report_id']),
+      requestApproval: json['requestApproval'] is bool ? json['requestApproval'] as bool : null,
     );
   }
 
@@ -152,6 +158,7 @@ class CreateGateEntryRequest {
       // This app shows an entry held for the admin's approval (blocked
       // material); without this the server answers with an error instead.
       'acceptsHold': true,
+      if (requestApproval != null) 'requestApproval': requestApproval,
     };
 
     // Omitted entirely unless an admin picked a date — the server treats a

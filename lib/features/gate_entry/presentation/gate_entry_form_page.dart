@@ -31,6 +31,7 @@ import 'widgets/scan_review_sheet.dart';
 import 'widgets/search_picker_dialog.dart';
 import 'count_sheet_print.dart';
 import '../../approvals/data/approvals_repository.dart';
+import '../../approvals/presentation/blocked_material_dialog.dart';
 import '../../approvals/presentation/held_dialog.dart';
 import '../../vehicle_reports/data/vehicle_report_repository.dart';
 import '../../vehicle_reports/domain/vehicle_report.dart';
@@ -66,7 +67,8 @@ class _ChallanFieldState {
         quantityController = TextEditingController(text: initialQuantity),
         uomController = TextEditingController(text: initialUom),
         focusNode = FocusNode(),
-        poFocusNode = FocusNode();
+        poFocusNode = FocusNode(),
+        partFocusNode = FocusNode();
 
   final TextEditingController controller;
   final TextEditingController documentDateController;
@@ -78,6 +80,18 @@ class _ChallanFieldState {
   // Losing focus with a PO typed and no vendor yet looks the PO up in the
   // vendor master and fills in its vendor and material.
   final FocusNode poFocusNode;
+  final FocusNode partFocusNode;
+
+  // Blocked material: what the server said about [materialSeen], and whether
+  // the guard chose to send the entry to the admin. Any other text starts over.
+  String materialSeen = '';
+  bool materialBlocked = false;
+  String? blockedDescription;
+  bool approvalAsked = false;
+  Timer? materialDebounce;
+
+  /// As the server compares it.
+  String get materialCode => partNumberController.text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
   /// The vendor of this invoice when it is not the gate entry's vendor
   /// (section 2); null = that vendor.
@@ -135,6 +149,7 @@ class _ChallanFieldState {
   }
 
   void dispose() {
+    materialDebounce?.cancel();
     controller.dispose();
     documentDateController.dispose();
     poNumberController.dispose();
@@ -143,6 +158,7 @@ class _ChallanFieldState {
     uomController.dispose();
     focusNode.dispose();
     poFocusNode.dispose();
+    partFocusNode.dispose();
   }
 }
 
@@ -631,6 +647,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     field.poFocusNode.addListener(() {
       if (!field.poFocusNode.hasFocus) _resolveTypedPo(field);
     });
+    // Typed, picked from the list, filled in from the PO or scanned.
+    field.partNumberController.addListener(() => _onMaterialText(field));
     _challanFields.add(field);
   }
 
@@ -651,6 +669,97 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     field.dispose();
     _refreshLocalDuplicateErrors();
     setState(() {});
+  }
+
+  /// Blocked materials are a hard stop on a new entry for whoever may not
+  /// approve them. The server refuses one too, should this check not get through.
+  bool get _stopsBlockedMaterials {
+    if (widget.initialEntry != null) return false;
+    final s = ref.read(approvalStatusProvider);
+    return !s.canDecide && (s.enabled || !s.known);
+  }
+
+  /// Some row has a blocked material the guard is sending to the admin.
+  bool get _asksApproval => _challanFields.any((f) => f.materialBlocked && f.approvalAsked);
+
+  void _onMaterialText(_ChallanFieldState f) {
+    final code = f.materialCode;
+    if (code == f.materialSeen) return;
+    f.materialSeen = code;
+    f.materialBlocked = false;
+    f.approvalAsked = false;
+    f.materialDebounce?.cancel();
+    if (code.isEmpty || !_stopsBlockedMaterials) return;
+    f.materialDebounce = Timer(const Duration(milliseconds: 600), () async {
+      await _checkMaterials([f]);
+      if (!mounted || !_challanFields.contains(f) || !f.materialBlocked || f.approvalAsked) return;
+      // Something else is open on top: the field is red, and Save asks again.
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      await _askBlocked(f);
+    });
+  }
+
+  Future<void> _checkMaterials(List<_ChallanFieldState> rows) async {
+    final asked = {for (final f in rows) f: f.materialCode};
+    final Map<String, String?> hits;
+    try {
+      hits = await ref.read(approvalsRepositoryProvider).checkMaterials(asked.values.toSet());
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      for (final f in rows) {
+        // Removed or typed on meanwhile: this answer is not about it.
+        if (!_challanFields.contains(f) || f.materialCode != asked[f]) continue;
+        f.materialBlocked = hits.containsKey(asked[f]);
+        f.blockedDescription = hits[asked[f]];
+        if (!f.materialBlocked) f.approvalAsked = false;
+      }
+    });
+  }
+
+  bool _blockedDialogOpen = false;
+
+  /// True: goes to the admin. False: the material has to be changed.
+  Future<bool> _askBlocked(_ChallanFieldState f) async {
+    if (_blockedDialogOpen) return false;
+    _blockedDialogOpen = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final send = await askApprovalForBlocked(context, code: f.materialCode, description: f.blockedDescription);
+    _blockedDialogOpen = false;
+    if (!mounted || !_challanFields.contains(f)) return false;
+    setState(() => f.approvalAsked = send);
+    if (!send) {
+      f.partFocusNode.requestFocus();
+      f.partNumberController.selection =
+          TextSelection(baseOffset: 0, extentOffset: f.partNumberController.text.length);
+    }
+    return send;
+  }
+
+  bool _clearingBlocked = false;
+
+  /// Before saving: every blocked material is changed or goes to the admin.
+  Future<bool> _blockedMaterialsCleared() async {
+    if (!_stopsBlockedMaterials) return true;
+    if (_clearingBlocked) return false;
+    final rows = _challanFields.where((f) => f.materialCode.isNotEmpty).toList();
+    if (rows.isEmpty) return true;
+    _clearingBlocked = true;
+    try {
+      for (final f in rows) {
+        f.materialDebounce?.cancel();
+      }
+      await _checkMaterials(rows);
+      if (!mounted) return false;
+      for (final f in rows) {
+        if (f.materialBlocked && !f.approvalAsked && !await _askBlocked(f)) return false;
+      }
+      return mounted;
+    } finally {
+      _clearingBlocked = false;
+    }
   }
 
   List<String> _currentChallanNos() {
@@ -1310,12 +1419,17 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   }
 
   Widget _buildMaterialField(_ChallanFieldState f) {
-    final hint = _materialHint(f);
+    final hint = f.approvalAsked
+        ? (text: 'Blocked. Fill in the form, then tap Send for approval.', warn: true)
+        : _materialHint(f);
     return TextFormField(
       controller: f.partNumberController,
+      focusNode: f.partFocusNode,
       decoration: InputDecoration(
         labelText: 'Material / Part Number (Optional)',
         prefixIcon: const Icon(Icons.category),
+        errorText: f.materialBlocked && !f.approvalAsked ? 'Blocked material. Enter another one.' : null,
+        errorMaxLines: 2,
         helperText: hint.text,
         helperMaxLines: 2,
         helperStyle: _hintStyle(hint.warn),
@@ -1543,6 +1657,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
       );
       return;
     }
+    if (!await _blockedMaterialsCleared() || !mounted) return;
 
     final challanNos = _currentChallanNos();
     if (_formKey.currentState!.validate()) {
@@ -1595,6 +1710,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         // The At Gate report this entry is for (it leaves the list).
         if (!isEdit && widget.appendTo == null && _vehicleReport != null)
           'vehicle_report_id': _vehicleReport!.id,
+        if (!isEdit) 'request_approval': _asksApproval,
       };
 
       // Omitted entirely unless an admin picked a date, so a normal entry is
@@ -2738,7 +2854,11 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                 CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
           )
         : Text(
-            isEdit ? 'Update Gate Entry' : 'Confirm Gate Entry',
+            isEdit
+                ? 'Update Gate Entry'
+                : _asksApproval
+                    ? 'Send for approval'
+                    : 'Confirm Gate Entry',
             style: const TextStyle(fontSize: 16),
           );
 
@@ -2747,12 +2867,15 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
       height: buttonHeight,
       child: FilledButton.icon(
         onPressed: isLoading ? null : () => _submit(),
-        icon: isLoading ? const SizedBox.shrink() : const Icon(Icons.save),
+        icon: isLoading
+            ? const SizedBox.shrink()
+            : Icon(_asksApproval ? Icons.send : Icons.save),
         label: confirmLabel,
       ),
     );
 
-    if (isEdit) {
+    // Nothing is saved yet when it goes to the admin: no gate pass to print.
+    if (isEdit || _asksApproval) {
       return confirmButton;
     }
 

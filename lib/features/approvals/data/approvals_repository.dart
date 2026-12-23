@@ -147,7 +147,11 @@ class ApprovalStatus {
   /// My own entries the admin decided and I have not seen yet.
   final List<HeldEntry> decisions;
 
-  const ApprovalStatus({this.enabled = false, this.canDecide = false, this.pending = 0, this.decisions = const []});
+  /// The server has answered; before that [enabled] is only a guess.
+  final bool known;
+
+  const ApprovalStatus(
+      {this.enabled = false, this.canDecide = false, this.pending = 0, this.decisions = const [], this.known = false});
   static const off = ApprovalStatus();
 
   factory ApprovalStatus.fromJson(Map<String, dynamic> j) => ApprovalStatus(
@@ -155,6 +159,7 @@ class ApprovalStatus {
         canDecide: j['canDecide'] == true,
         pending: j['pending'] is int ? j['pending'] as int : 0,
         decisions: _maps(j['decisions']).map(HeldEntry.fromJson).toList(),
+        known: true,
       );
 
   /// Number on the menu item: what waits for an approver, or news for a guard.
@@ -267,6 +272,14 @@ class ApprovalsRepository {
     return (items: _maps(res['data']).map(BlockedMaterial.fromJson).toList(), total: _total(res));
   }
 
+  /// Which of [codes] this person may not bring in without approval: the code
+  /// as sent, with its description.
+  Future<Map<String, String?>> checkMaterials(Iterable<String> codes) async {
+    final res = _ok(await _api.postRaw('/blocked-materials/check', data: {'codes': codes.toList()}));
+    final data = res['data'];
+    return {for (final b in _maps(data is Map ? data['blocked'] : null)) b['code'].toString(): _text(b['description'])};
+  }
+
   /// Adds a material, or changes the one with [id].
   Future<void> saveMaterial({String? id, required String code, required String description}) async {
     final data = {'materialCode': code.trim(), 'description': description.trim()};
@@ -331,6 +344,7 @@ class ApprovalStatusController extends Notifier<ApprovalStatus> {
       canDecide: state.canDecide,
       pending: state.pending,
       decisions: state.decisions.where((d) => !ids.contains(d.id)).toList(),
+      known: state.known,
     );
     try {
       await ref.read(approvalsRepositoryProvider).markSeen(ids);
