@@ -26,6 +26,7 @@ class GateEntryResponse with _$GateEntryResponse {
     int? noOfLineItems,
     String? remark,
     String? countSheetNo,
+    String? documentDate,
   }) = _GateEntryResponse;
 
   factory GateEntryResponse.fromJson(Map<String, dynamic> json) {
@@ -96,11 +97,22 @@ class GateEntryResponse with _$GateEntryResponse {
         json,
         const ['countSheetNo', 'count_sheet_no'],
       ),
+      'documentDate': _day(json['documentDate'] ?? json['document_date']),
       'items': _normalizeItems(json),
     };
 
     return _$GateEntryResponseFromJson(normalized);
   }
+}
+
+/// The server sends a date as midnight of its own clock (UTC or India); both
+/// are the same day in India. Null when it is not a date.
+String? _day(dynamic raw) {
+  final text = (raw ?? '').toString().trim();
+  if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)) return text;
+  final at = DateTime.tryParse(text);
+  if (at == null) return null;
+  return at.toUtc().add(const Duration(hours: 5, minutes: 30)).toIso8601String().substring(0, 10);
 }
 
 List<Map<String, dynamic>> _normalizeItems(Map<String, dynamic> json) {

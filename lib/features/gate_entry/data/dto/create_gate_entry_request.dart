@@ -228,7 +228,8 @@ class CreateGateEntryRequest {
     if (vehicleNo.isNotEmpty) map['vehicleNumber'] = vehicleNo;
     if (transporterName.isNotEmpty) map['transporterName'] = transporterName;
     if (noOfLineItems != null) map['noOfLineItems'] = noOfLineItems;
-    if (remark != null && remark!.isNotEmpty) map['remark'] = remark;
+    // The server knows only 'remarks'; 'remark' was dropped without an error.
+    if (remark != null && remark!.isNotEmpty) map['remarks'] = remark;
 
     return map;
   }

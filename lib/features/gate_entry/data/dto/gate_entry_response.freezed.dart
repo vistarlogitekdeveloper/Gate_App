@@ -34,6 +34,7 @@ mixin _$GateEntryResponse {
   int? get noOfLineItems => throw _privateConstructorUsedError;
   String? get remark => throw _privateConstructorUsedError;
   String? get countSheetNo => throw _privateConstructorUsedError;
+  String? get documentDate => throw _privateConstructorUsedError;
 
   /// Create a copy of GateEntryResponse
   /// with the given fields replaced by the non-null parameter values.
@@ -66,7 +67,8 @@ abstract class $GateEntryResponseCopyWith<$Res> {
       String? gateOutBy,
       int? noOfLineItems,
       String? remark,
-      String? countSheetNo});
+      String? countSheetNo,
+      String? documentDate});
 }
 
 /// @nodoc
@@ -102,6 +104,7 @@ class _$GateEntryResponseCopyWithImpl<$Res, $Val extends GateEntryResponse>
     Object? noOfLineItems = freezed,
     Object? remark = freezed,
     Object? countSheetNo = freezed,
+    Object? documentDate = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -176,6 +179,10 @@ class _$GateEntryResponseCopyWithImpl<$Res, $Val extends GateEntryResponse>
           ? _value.countSheetNo
           : countSheetNo // ignore: cast_nullable_to_non_nullable
               as String?,
+      documentDate: freezed == documentDate
+          ? _value.documentDate
+          : documentDate // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -206,7 +213,8 @@ abstract class _$$GateEntryResponseImplCopyWith<$Res>
       String? gateOutBy,
       int? noOfLineItems,
       String? remark,
-      String? countSheetNo});
+      String? countSheetNo,
+      String? documentDate});
 }
 
 /// @nodoc
@@ -240,6 +248,7 @@ class __$$GateEntryResponseImplCopyWithImpl<$Res>
     Object? noOfLineItems = freezed,
     Object? remark = freezed,
     Object? countSheetNo = freezed,
+    Object? documentDate = freezed,
   }) {
     return _then(_$GateEntryResponseImpl(
       id: null == id
@@ -314,6 +323,10 @@ class __$$GateEntryResponseImplCopyWithImpl<$Res>
           ? _value.countSheetNo
           : countSheetNo // ignore: cast_nullable_to_non_nullable
               as String?,
+      documentDate: freezed == documentDate
+          ? _value.documentDate
+          : documentDate // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -339,7 +352,8 @@ class _$GateEntryResponseImpl implements _GateEntryResponse {
       this.gateOutBy,
       this.noOfLineItems,
       this.remark,
-      this.countSheetNo})
+      this.countSheetNo,
+      this.documentDate})
       : _items = items;
 
   @override
@@ -387,10 +401,12 @@ class _$GateEntryResponseImpl implements _GateEntryResponse {
   final String? remark;
   @override
   final String? countSheetNo;
+  @override
+  final String? documentDate;
 
   @override
   String toString() {
-    return 'GateEntryResponse(id: $id, gateEntryNo: $gateEntryNo, gateTimestamp: $gateTimestamp, gateMovement: $gateMovement, challanNo: $challanNo, lrNumber: $lrNumber, transporterName: $transporterName, vehicleNo: $vehicleNo, driverContactNo: $driverContactNo, vendorCode: $vendorCode, vendorName: $vendorName, status: $status, items: $items, gateOutTimestamp: $gateOutTimestamp, gateOutBy: $gateOutBy, noOfLineItems: $noOfLineItems, remark: $remark, countSheetNo: $countSheetNo)';
+    return 'GateEntryResponse(id: $id, gateEntryNo: $gateEntryNo, gateTimestamp: $gateTimestamp, gateMovement: $gateMovement, challanNo: $challanNo, lrNumber: $lrNumber, transporterName: $transporterName, vehicleNo: $vehicleNo, driverContactNo: $driverContactNo, vendorCode: $vendorCode, vendorName: $vendorName, status: $status, items: $items, gateOutTimestamp: $gateOutTimestamp, gateOutBy: $gateOutBy, noOfLineItems: $noOfLineItems, remark: $remark, countSheetNo: $countSheetNo, documentDate: $documentDate)';
   }
 
   @override
@@ -429,30 +445,34 @@ class _$GateEntryResponseImpl implements _GateEntryResponse {
                 other.noOfLineItems == noOfLineItems) &&
             (identical(other.remark, remark) || other.remark == remark) &&
             (identical(other.countSheetNo, countSheetNo) ||
-                other.countSheetNo == countSheetNo));
+                other.countSheetNo == countSheetNo) &&
+            (identical(other.documentDate, documentDate) ||
+                other.documentDate == documentDate));
   }
 
   @override
-  int get hashCode => Object.hash(
-      runtimeType,
-      id,
-      gateEntryNo,
-      gateTimestamp,
-      gateMovement,
-      challanNo,
-      lrNumber,
-      transporterName,
-      vehicleNo,
-      driverContactNo,
-      vendorCode,
-      vendorName,
-      status,
-      const DeepCollectionEquality().hash(_items),
-      gateOutTimestamp,
-      gateOutBy,
-      noOfLineItems,
-      remark,
-      countSheetNo);
+  int get hashCode => Object.hashAll([
+        runtimeType,
+        id,
+        gateEntryNo,
+        gateTimestamp,
+        gateMovement,
+        challanNo,
+        lrNumber,
+        transporterName,
+        vehicleNo,
+        driverContactNo,
+        vendorCode,
+        vendorName,
+        status,
+        const DeepCollectionEquality().hash(_items),
+        gateOutTimestamp,
+        gateOutBy,
+        noOfLineItems,
+        remark,
+        countSheetNo,
+        documentDate
+      ]);
 
   /// Create a copy of GateEntryResponse
   /// with the given fields replaced by the non-null parameter values.
@@ -483,7 +503,8 @@ abstract class _GateEntryResponse implements GateEntryResponse {
       final String? gateOutBy,
       final int? noOfLineItems,
       final String? remark,
-      final String? countSheetNo}) = _$GateEntryResponseImpl;
+      final String? countSheetNo,
+      final String? documentDate}) = _$GateEntryResponseImpl;
 
   @override
   String get id;
@@ -521,6 +542,8 @@ abstract class _GateEntryResponse implements GateEntryResponse {
   String? get remark;
   @override
   String? get countSheetNo;
+  @override
+  String? get documentDate;
 
   /// Create a copy of GateEntryResponse
   /// with the given fields replaced by the non-null parameter values.

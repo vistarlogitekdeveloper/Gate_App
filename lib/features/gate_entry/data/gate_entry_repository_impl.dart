@@ -67,6 +67,7 @@ class GateEntryRepositoryImpl implements GateEntryRepository {
       noOfLineItems: dto.noOfLineItems,
       remark: dto.remark,
       countSheetNo: dto.countSheetNo,
+      documentDate: dto.documentDate,
     );
   }
 
