@@ -116,6 +116,7 @@ class GateEntryFormController extends AsyncNotifier<void> {
               _normalizeOptionalString(params['append_to_count_sheet']),
           vehicleReportId:
               _normalizeOptionalString(params['vehicle_report_id']),
+          requestApproval: params['request_approval'] as bool?,
         );
 
         final GateEntry? created;
