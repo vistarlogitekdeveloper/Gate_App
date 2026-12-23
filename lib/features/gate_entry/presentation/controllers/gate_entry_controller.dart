@@ -7,6 +7,7 @@ import '../../domain/usecases/create_gate_entry_usecase.dart';
 import '../../domain/usecases/gate_entry_actions_usecase.dart';
 import '../../domain/usecases/gate_out_usecase.dart';
 import '../../data/dto/create_gate_entry_request.dart';
+import '../../../approvals/data/approvals_repository.dart';
 import '../../../../core/network/api_response.dart';
 import '../../../../core/network/pagination_model.dart';
 
@@ -314,10 +315,15 @@ class GateEntryController extends StateNotifier<GateEntryState> {
     if (response.success && response.data != null) {
       _scheduleBackgroundRefresh();
       return response.data!;
-    } else {
-      state = state.copyWith(isLoading: false, error: response.message);
-      return null;
     }
+    // Not an error of this list: the form says it waits for the admin.
+    final held = response.error?.details;
+    if (held is EntryHeldForApproval) {
+      state = state.copyWith(isLoading: false, error: null);
+      throw held;
+    }
+    state = state.copyWith(isLoading: false, error: response.message);
+    return null;
   }
 
   Future<bool> verifyEntry(String id) async {
