@@ -14,6 +14,10 @@ Future<void> showHeldDialog(BuildContext context, EntryHeldForApproval held) => 
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (held.materials.isNotEmpty)
               Text('Blocked material: ${held.materials.join(', ')}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (held.countSheetNo != null) ...[
+              const SizedBox(height: 8),
+              Text('Count Sheet No. ${held.countSheetNo}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
             const SizedBox(height: 8),
             const Text('The gate entry is saved when the admin approves it. '
                 'You will see the decision in the app. Do not enter it again.'),

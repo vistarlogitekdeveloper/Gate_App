@@ -186,14 +186,18 @@ class EntryHeldForApproval implements Exception {
 
   /// The invoice photo did not reach the server.
   final bool photoFailed;
-  const EntryHeldForApproval(this.heldEntryId, this.materials, {this.photoFailed = false});
+
+  /// The number on the form (or its replacement); the entry keeps it.
+  final String? countSheetNo;
+  const EntryHeldForApproval(this.heldEntryId, this.materials, {this.photoFailed = false, this.countSheetNo});
 
   /// From the create answer's data (`{held: true, heldEntry: {...}}`), or null
   /// when an ordinary gate entry was created.
   static EntryHeldForApproval? fromCreate(Object? data) {
     if (data is! Map || data['held'] != true || data['heldEntry'] is! Map) return null;
     final e = HeldEntry.fromJson(Map<String, dynamic>.from(data['heldEntry'] as Map));
-    return EntryHeldForApproval(e.id, {for (final b in e.blocked) b.materialCode ?? ''}.where((c) => c.isNotEmpty).toList());
+    return EntryHeldForApproval(e.id, {for (final b in e.blocked) b.materialCode ?? ''}.where((c) => c.isNotEmpty).toList(),
+        countSheetNo: e.countSheetNo);
   }
 
   @override

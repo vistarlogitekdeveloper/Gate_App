@@ -141,7 +141,7 @@ class GateEntryFormController extends AsyncNotifier<void> {
             }
           }
           throw EntryHeldForApproval(held.heldEntryId, held.materials,
-              photoFailed: photoFailed);
+              photoFailed: photoFailed, countSheetNo: held.countSheetNo);
         }
 
         if (created == null) {

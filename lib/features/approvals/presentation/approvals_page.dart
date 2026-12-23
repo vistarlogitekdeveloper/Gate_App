@@ -183,7 +183,7 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
               },
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search_rounded),
-                hintText: 'Search vehicle, invoice, vendor or material',
+                hintText: 'Search count sheet, vehicle, invoice, vendor or material',
               ),
             ),
             const SizedBox(height: 14),
@@ -294,6 +294,9 @@ class _HeldEntryCardState extends State<HeldEntryCard> {
           ].join(' · '),
           style: muted,
         ),
+        // Approved: shown with the gate entry numbers below.
+        if (e.countSheetNo != null && !e.isApproved)
+          Text('Count Sheet ${e.countSheetNo}${e.isPending ? '' : ' (not used)'}', style: muted),
         Text(by('Entered', e.submittedBy, e.submittedAt), style: muted),
         const SizedBox(height: 12),
         for (final b in e.blocked) _line(theme, b),
