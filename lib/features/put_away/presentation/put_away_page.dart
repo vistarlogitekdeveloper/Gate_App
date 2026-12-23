@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/logout_action.dart';
@@ -15,8 +14,9 @@ import '../../stock/presentation/stock_widgets.dart' show StockMessage;
 import '../data/put_away_repository.dart';
 import '../domain/put_away_models.dart';
 import 'put_away_sheet_page.dart';
+import '../../../core/ui/formatters.dart';
 
-final putAwayTime = DateFormat('dd MMM, hh:mm a');
+final putAwayTime = AppDates.short;
 const putAwayGreen = Color(0xFF2E7D32);
 const putAwayOrange = Color(0xFFE65100);
 
@@ -174,8 +174,8 @@ class _PutAwayScreenState extends ConsumerState<PutAwayScreen> {
         title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 10), Flexible(child: Text('Put Away'))]),
         actions: [
           if (s?.canManage ?? false)
-            IconButton(tooltip: 'Where locations come from', onPressed: _editQrdCode, icon: const Icon(Icons.tune_rounded)),
-          IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded)),
+            IconButton(tooltip: 'Where locations come from', onPressed: _editQrdCode, icon: const Icon(Icons.tune_outlined)),
+          IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_outlined)),
           if (mob) const LogoutAction(),
           const SizedBox(width: 8),
         ],
@@ -186,9 +186,8 @@ class _PutAwayScreenState extends ConsumerState<PutAwayScreen> {
           padding: EdgeInsets.fromLTRB(mob ? 16 : 24, 16, mob ? 16 : 24, mob ? 96 : 24),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SectionHeader(
-              title: 'Put Away',
-              subtitle: '$_total count sheet${_total == 1 ? '' : 's'}'
+            PageSummary(
+              text: '$_total count sheet${_total == 1 ? '' : 's'}'
                   '${_view == 'open' ? ' with qty to put away' : _view == 'done' ? ' fully put away' : ''}. '
                   'Only invoices the supervisor accepted are shown.',
             ),
@@ -264,7 +263,7 @@ class _PutAwayScreenState extends ConsumerState<PutAwayScreen> {
                 Center(
                   child: TextButton.icon(
                     onPressed: _loadingMore ? null : _loadMore,
-                    icon: const Icon(Icons.expand_more_rounded),
+                    icon: const Icon(Icons.expand_more_outlined),
                     label: const Text('Show more'),
                   ),
                 ),
@@ -299,7 +298,7 @@ class _SheetCard extends StatelessWidget {
               child: Text('Count Sheet ${s.countSheetNo}',
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
             ),
-            const Icon(Icons.chevron_right_rounded),
+            const Icon(Icons.chevron_right_outlined),
           ]),
           Text(
             [

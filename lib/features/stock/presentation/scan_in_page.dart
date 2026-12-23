@@ -157,7 +157,7 @@ class _ScanInPageState extends ConsumerState<ScanInPage> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(children: [
-                    Icon(_messageOk ? Icons.check_circle_rounded : Icons.error_rounded,
+                    Icon(_messageOk ? Icons.check_circle_outlined : Icons.error_outlined,
                         color: _messageOk ? stockGreen : theme.colorScheme.error),
                     const SizedBox(width: 8),
                     Expanded(child: Text(_message!, style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -177,7 +177,7 @@ class _ScanInPageState extends ConsumerState<ScanInPage> {
                   margin: const EdgeInsets.only(bottom: 6),
                   child: ListTile(
                     dense: true,
-                    leading: Icon(s.inStock ? Icons.inventory_2_outlined : Icons.outbox_rounded,
+                    leading: Icon(s.inStock ? Icons.inventory_2_outlined : Icons.outbox_outlined,
                         color: s.inStock ? stockGreen : stockBlue),
                     title: Text(s.serial, style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5)),
                     subtitle: Text([
@@ -189,7 +189,7 @@ class _ScanInPageState extends ConsumerState<ScanInPage> {
                     trailing: s.inStock
                         ? IconButton(
                             tooltip: 'Remove (scanned by mistake)',
-                            icon: const Icon(Icons.delete_outline_rounded),
+                            icon: const Icon(Icons.delete_outline_outlined),
                             onPressed: () => _remove(s),
                           )
                         : null,

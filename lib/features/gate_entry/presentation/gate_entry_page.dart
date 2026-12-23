@@ -28,11 +28,12 @@ import '../../warehouse/domain/models/warehouse_gate_entry.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
 import '../../../core/ui/widgets/section_header.dart';
 import '../../../core/ui/widgets/status_chip.dart';
+import '../../../core/ui/formatters.dart';
 
 // Shared DateFormat instances — constructing DateFormat per row in
 // itemBuilders and inside .where() loops was costing ~10-40µs/row.
-final DateFormat _kCompactTimestamp = DateFormat('dd MMM yy • hh:mm a');
-final DateFormat _kBulletTimestamp = DateFormat('MMM dd, yyyy • hh:mm a');
+final DateFormat _kCompactTimestamp = AppDates.full;
+final DateFormat _kBulletTimestamp = AppDates.full;
 
 class GateEntryPage extends ConsumerWidget {
   const GateEntryPage({super.key});
@@ -311,7 +312,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                     )
                   : FilledButton.icon(
                       onPressed: openCreateForm,
-                      icon: const Icon(Icons.add, size: 18),
+                      icon: const Icon(Icons.add, size: 20),
                       label: const Text('Create Gate Entry'),
                     ),
             ),
@@ -325,7 +326,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                   )
                 : TextButton.icon(
                     onPressed: () => scanDcAndOpen(context, ref),
-                    icon: const Icon(Icons.qr_code_scanner, size: 18),
+                    icon: const Icon(Icons.qr_code_scanner, size: 20),
                     label: const Text('Scan DC'),
                   ),
           // Count sheets: one per vehicle, with all of its invoices.
@@ -339,10 +340,11 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
               : TextButton.icon(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const CountSheetsPage())),
-                  icon: const Icon(Icons.fact_check_outlined, size: 18),
+                  icon: const Icon(Icons.fact_check_outlined, size: 20),
                   label: const Text('Count Sheets'),
                 ),
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () => ref
                 .read(gateEntryControllerProvider.notifier)
@@ -583,8 +585,10 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
     bool isSelected = false,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    // Neutral icons; the selected tile is marked in the primary colour.
+    final tint = isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant;
     final borderColor = isSelected
-        ? accent.withValues(alpha: 0.7)
+        ? colorScheme.primary.withValues(alpha: 0.7)
         : colorScheme.outlineVariant.withValues(alpha: 0.5);
 
     return Material(
@@ -597,7 +601,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           decoration: BoxDecoration(
             color: isSelected
-                ? accent.withValues(alpha: 0.08)
+                ? colorScheme.primary.withValues(alpha: 0.06)
                 : colorScheme.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
@@ -610,10 +614,10 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: isSelected ? 0.2 : 0.12),
+                  color: tint.withValues(alpha: isSelected ? 0.14 : 0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: accent, size: 18),
+                child: Icon(icon, color: tint, size: 16),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -678,7 +682,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
           child: TextField(
             decoration: InputDecoration(
               labelText: 'Search challan, LR, vendor, vehicle',
-              prefixIcon: const Icon(Icons.search, size: 18),
+              prefixIcon: const Icon(Icons.search, size: 20),
               suffixIcon: _isSearching
                   ? const Padding(
                       padding: EdgeInsets.all(10),
@@ -690,7 +694,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                     )
                   : (_searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close, size: 18),
+                          icon: const Icon(Icons.close, size: 20),
                           tooltip: 'Clear search',
                           onPressed: () => _onSearchChanged(''),
                         )
@@ -920,7 +924,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                       children: [
                         Icon(
                           effectiveDirectionIcon,
-                          size: 18,
+                          size: 20,
                           color: effectiveDirectionColor,
                         ),
                         const SizedBox(width: 8),
@@ -1350,7 +1354,7 @@ class _MobileEntryCard extends StatelessWidget {
                     color: _directionColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(_directionIcon, color: _directionColor, size: 18),
+                  child: Icon(_directionIcon, color: _directionColor, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1553,7 +1557,7 @@ class _MobileEntryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon,
-              size: 14,
+              size: 16,
               color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width: 6),
           Expanded(
@@ -1645,10 +1649,11 @@ class _WarehouseGateEntryView extends ConsumerWidget {
               : TextButton.icon(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => const CountSheetsPage())),
-                  icon: const Icon(Icons.fact_check_outlined, size: 18),
+                  icon: const Icon(Icons.fact_check_outlined, size: 20),
                   label: const Text('Count Sheets'),
                 ),
           IconButton(
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.refresh(warehouseGateEntriesProvider.future),
           ),

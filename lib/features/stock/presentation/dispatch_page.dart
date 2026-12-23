@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../data/stock_repository.dart';
 import '../domain/stock_models.dart';
 import 'scan_out_page.dart';
+import '../../../core/ui/formatters.dart';
 
 /// Dispatch stock: the lines chosen (one or several count sheets), how much of
 /// each, and the vehicle taking them. Saving makes one Gate Out entry; security
@@ -111,7 +111,7 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          icon: const Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32), size: 40),
+          icon: const Icon(Icons.check_circle_outlined, color: Color(0xFF2E7D32), size: 40),
           title: const Text('Dispatched'),
           content: Text(
             'Gate Out entry ${result.gateEntryNo} was made for ${_vehicle.text.trim()} '
@@ -207,7 +207,7 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
                       if (_tracking)
                         FilledButton.tonalIcon(
                           onPressed: _saving ? null : () => _scanOut(l),
-                          icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                          icon: const Icon(Icons.qr_code_scanner_outlined, size: 20),
                           label: Text((_labels[l.key] ?? const []).isEmpty
                               ? 'Scan labels'
                               : '${_labels[l.key]!.length} scanned'),
@@ -233,7 +233,7 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
                       if (_lines.length > 1)
                         IconButton(
                           tooltip: 'Leave out',
-                          icon: const Icon(Icons.close_rounded),
+                          icon: const Icon(Icons.close_outlined),
                           onPressed: _saving ? null : () => setState(() => _lines.remove(l)),
                         ),
                     ],
@@ -259,7 +259,7 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
                 onTap: _pickDate,
                 child: InputDecorator(
                   decoration: _dec('DC / invoice date', icon: Icons.event_outlined),
-                  child: Text(DateFormat('dd MMM yyyy').format(_date)),
+                  child: Text(AppDates.date.format(_date)),
                 ),
               ),
             ),
@@ -320,7 +320,7 @@ class _DispatchPageState extends ConsumerState<DispatchPage> {
               onPressed: _saving || _lines.isEmpty ? null : _save,
               icon: _saving
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.outbox_rounded),
+                  : const Icon(Icons.outbox_outlined),
               label: Text('Dispatch ${qtyLabel(_total)}'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             ),

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'vistar_assets.dart';
 
-/// Ambient page background — aurora glows + faint "S" watermark.
+/// Ambient page background — aurora glows, plus a faint "S" watermark on
+/// the sign-in page only (it competed with the data behind every list).
 /// Adapts automatically to light and dark themes.
 class VistarBackground extends StatelessWidget {
   final Widget child;
@@ -12,7 +13,7 @@ class VistarBackground extends StatelessWidget {
   const VistarBackground({
     super.key,
     required this.child,
-    this.showWatermark = true,
+    this.showWatermark = false,
   });
 
   @override

@@ -139,7 +139,7 @@ class _PutAwaySheetPageState extends ConsumerState<PutAwaySheetPage> {
                 const PopupMenuItem(value: 'a4', child: Text('Print all on A4 sheets')),
               ],
             ),
-          IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded)),
+          IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_outlined)),
         ],
       ),
       body: s == null
@@ -172,7 +172,7 @@ class _PutAwaySheetPageState extends ConsumerState<PutAwaySheetPage> {
                   const SizedBox(height: 12),
                   if (s.lines.isEmpty)
                     const StockMessage(
-                      icon: Icons.hourglass_empty_rounded,
+                      icon: Icons.hourglass_empty_outlined,
                       text: 'No invoice of this count sheet is accepted yet.',
                     ),
                   for (final l in s.lines)
@@ -217,7 +217,7 @@ class _LineCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(l.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-          if (l.done) const Icon(Icons.check_circle_rounded, color: putAwayGreen),
+          if (l.done) const Icon(Icons.check_circle_outlined, color: putAwayGreen),
         ]),
         Text(
           [
@@ -235,7 +235,7 @@ class _LineCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(children: [
-                const Icon(Icons.place_outlined, size: 18),
+                const Icon(Icons.place_outlined, size: 20),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -272,7 +272,7 @@ class _LineCard extends StatelessWidget {
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: onPutAway,
-              icon: const Icon(Icons.move_to_inbox_rounded),
+              icon: const Icon(Icons.move_to_inbox_outlined),
               label: Text('Put away ${qtyLabel(l.balance)}'),
             ),
           ),

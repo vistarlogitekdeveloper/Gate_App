@@ -44,7 +44,7 @@ Future<bool> confirmAndGateOutCountSheet(
     builder: (ctx) {
       final muted = Theme.of(ctx).colorScheme.onSurfaceVariant;
       return AlertDialog(
-        icon: const Icon(Icons.logout_rounded, color: red, size: 32),
+        icon: const Icon(Icons.logout_outlined, color: red, size: 32),
         title: Text('Gate Out ${vehicleNo?.trim().isNotEmpty == true ? vehicleNo!.trim() : 'vehicle'}?'),
         content: SingleChildScrollView(
           child: Column(
@@ -125,7 +125,7 @@ Future<bool> confirmAndGateOutCountSheet(
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: red),
             onPressed: () => Navigator.of(ctx).pop(true),
-            icon: const Icon(Icons.logout_rounded, size: 18),
+            icon: const Icon(Icons.logout_outlined, size: 20),
             label: const Text('Confirm Gate Out'),
           ),
         ],

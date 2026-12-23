@@ -12,6 +12,8 @@ import '../../../core/ui/widgets/theme_toggle_button.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
 import '../../auth/presentation/change_password_page.dart';
 import '../data/admin_users_repository.dart';
+import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/unsaved_changes_guard.dart';
 
 /// Admin only: every login of the organisation (name, role, email, employee
 /// code, active, last sign-in). The admin can add a login, edit one, switch
@@ -26,7 +28,7 @@ class UsersPage extends ConsumerStatefulWidget {
 }
 
 class _UsersPageState extends ConsumerState<UsersPage> {
-  static final _when = DateFormat('dd MMM yyyy, hh:mm a');
+  static final _when = AppDates.full;
 
   final _searchCtrl = TextEditingController();
   List<GateUserRow>? _users;
@@ -204,28 +206,37 @@ class _UsersPageState extends ConsumerState<UsersPage> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _users == null ? null : _add,
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('Add user'),
-      ),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 10), Text('Users')]),
         actions: [
-          IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded), onPressed: _loading ? null : _load),
+          IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh_outlined), onPressed: _loading ? null : _load),
           const ThemeToggleButton(),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
+          // In the header, not floating: a floating button covered the last row.
+          if (isMobile(context))
+            IconButton(
+              tooltip: 'Add user',
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              onPressed: _users == null ? null : _add,
+            )
+          else
+            FilledButton.icon(
+              onPressed: _users == null ? null : _add,
+              icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
+              label: const Text('Add user'),
+            ),
+          const SizedBox(width: 12),
         ],
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(isMobile(context) ? 14 : 24, 8, isMobile(context) ? 14 : 24, 110),
+        padding: EdgeInsets.fromLTRB(isMobile(context) ? 16 : 24, 8, isMobile(context) ? 16 : 24, 24),
         children: [
-          SectionHeader(
-            title: 'Users of ${me?.organization.name ?? 'your organisation'}',
-            subtitle: _users == null
+          PageSummary(
+            text: _users == null
                 ? 'Every login, with role and last sign-in. Add, edit, switch off or delete logins, and set a new password.'
-                : '$active active login${active == 1 ? '' : 's'}'
+                : '${me?.organization.name ?? 'Your organisation'} · '
+                    '$active active login${active == 1 ? '' : 's'}'
                     '${_users!.length > active ? ', ${_users!.length - active} switched off' : ''}'
                     ' · organisation code ${me?.organization.code ?? '-'}. '
                     'Passwords are never shown (Gate keeps them scrambled); set a new one instead.',
@@ -235,7 +246,7 @@ class _UsersPageState extends ConsumerState<UsersPage> {
             controller: _searchCtrl,
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search_rounded),
+              prefixIcon: Icon(Icons.search_outlined),
               hintText: 'Search name, email, employee code, role...',
             ),
           ),
@@ -302,14 +313,10 @@ class _UserCard extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     Widget fact(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 15, color: theme.colorScheme.onSurfaceVariant),
+          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
           const SizedBox(width: 5),
           Flexible(child: SelectableText(text, style: theme.textTheme.bodyMedium)),
         ]);
-    final passwordButton = isMe
-        ? OutlinedButton.icon(onPressed: onChangeOwn, icon: const Icon(Icons.lock_outline), label: const Text('Change my password'))
-        : FilledButton.tonalIcon(
-            onPressed: onSetPassword, icon: const Icon(Icons.lock_reset), label: const Text('Set new password'));
     final error = theme.colorScheme.error;
     // Your own login: edit only (no switching yourself off or deleting yourself).
     final menu = PopupMenuButton<String>(
@@ -317,6 +324,8 @@ class _UserCard extends StatelessWidget {
       icon: const Icon(Icons.more_vert),
       onSelected: (v) {
         switch (v) {
+          case 'password':
+            isMe ? onChangeOwn() : onSetPassword();
           case 'edit':
             onEdit();
           case 'off':
@@ -328,6 +337,13 @@ class _UserCard extends StatelessWidget {
         }
       },
       itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'password',
+          child: ListTile(
+            leading: Icon(isMe ? Icons.lock_outline : Icons.lock_reset),
+            title: Text(isMe ? 'Change my password' : 'Set new password'),
+          ),
+        ),
         const PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Edit'))),
         if (!isMe && user.active)
           const PopupMenuItem(value: 'off', child: ListTile(leading: Icon(Icons.block), title: Text('Switch off'))),
@@ -343,7 +359,9 @@ class _UserCard extends StatelessWidget {
           ),
       ],
     );
-    final button = Row(mainAxisSize: MainAxisSize.min, children: [passwordButton, const SizedBox(width: 4), menu]);
+    // Password, edit, switch off and delete all live in one menu per row:
+    // a filled button on every row made 12 equal primary buttons.
+    final button = menu;
 
     return Opacity(
       opacity: user.active ? 1 : 0.6,
@@ -359,13 +377,13 @@ class _UserCard extends StatelessWidget {
                 if (isMe) _Chip(text: 'You', color: theme.colorScheme.tertiary),
               ]),
             ),
-            if (!isMobile(context)) button,
+            button,
           ]),
           const SizedBox(height: 10),
           Wrap(spacing: 22, runSpacing: 8, children: [
             fact(Icons.alternate_email, user.email.isEmpty ? '-' : user.email),
             fact(Icons.badge_outlined, 'Employee code: ${user.employeeCode ?? '-'}'),
-            fact(Icons.login_rounded,
+            fact(Icons.login_outlined,
                 'Last sign-in: ${user.lastLoginAt == null ? 'never' : when.format(user.lastLoginAt!)}'),
           ]),
           if (user.passwordResetAt != null) ...[
@@ -376,7 +394,6 @@ class _UserCard extends StatelessWidget {
               style: muted,
             ),
           ],
-          if (isMobile(context)) ...[const SizedBox(height: 10), button],
         ]),
       ),
     );
@@ -475,6 +492,7 @@ class _SetPasswordDialogState extends ConsumerState<_SetPasswordDialog> {
                 labelText: 'New password',
                 helperText: '10+ characters with A-Z, a-z, 0-9 and a special character',
                 suffixIcon: IconButton(
+                  tooltip: _show ? 'Hide password' : 'Show password',
                   icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
                   onPressed: () => setState(() => _show = !_show),
                 ),
@@ -541,7 +559,7 @@ class _PasswordSetDialog extends StatelessWidget {
       ),
       actions: [
         TextButton.icon(
-          icon: const Icon(Icons.copy_rounded),
+          icon: const Icon(Icons.copy_outlined),
           label: const Text('Copy'),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: message));
@@ -580,6 +598,27 @@ class _UserFormDialogState extends ConsumerState<_UserFormDialog> {
   String? _error;
 
   bool get _isNew => widget.user == null;
+
+  /// Anything differs from how the form opened: Cancel / Esc asks first.
+  bool get _changed =>
+      _name.text != (widget.user?.name ?? '') ||
+      _email.text != (widget.user?.email ?? '') ||
+      _code.text != (widget.user?.employeeCode ?? '') ||
+      _password.text.isNotEmpty ||
+      _role != widget.user?.role;
+
+  @override
+  void initState() {
+    super.initState();
+    // Rebuild on typing so the leave warning knows the form has changed.
+    for (final c in [_name, _email, _code, _password]) {
+      c.addListener(_onTyped);
+    }
+  }
+
+  void _onTyped() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -645,7 +684,10 @@ class _UserFormDialogState extends ConsumerState<_UserFormDialog> {
       // A role the server list no longer has (kept so the form still shows it).
       if (_role != null && !widget.roles.any((r) => r.key == _role)) GateRole(_role!, widget.user?.roleLabel ?? _role!),
     ];
-    return AlertDialog(
+    return UnsavedChangesGuard(
+      hasChanges: _changed && !_saving,
+      title: _isNew ? 'Discard this user?' : 'Discard your changes?',
+      child: AlertDialog(
       title: Text(_isNew ? 'Add user' : 'Edit ${widget.user!.name}'),
       content: SizedBox(
         width: 440,
@@ -708,6 +750,7 @@ class _UserFormDialogState extends ConsumerState<_UserFormDialog> {
                     labelText: 'Password',
                     helperText: '10+ characters with A-Z, a-z, 0-9 and a special character',
                     suffixIcon: IconButton(
+                      tooltip: _show ? 'Hide password' : 'Show password',
                       icon: Icon(_show ? Icons.visibility_off : Icons.visibility),
                       onPressed: () => setState(() => _show = !_show),
                     ),
@@ -730,7 +773,7 @@ class _UserFormDialogState extends ConsumerState<_UserFormDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        TextButton(onPressed: _saving ? null : () => Navigator.of(context).maybePop(), child: const Text('Cancel')),
         FilledButton.icon(
           onPressed: _saving ? null : _save,
           icon: _saving
@@ -739,6 +782,7 @@ class _UserFormDialogState extends ConsumerState<_UserFormDialog> {
           label: Text(_isNew ? 'Create' : 'Save'),
         ),
       ],
+    ),
     );
   }
 }

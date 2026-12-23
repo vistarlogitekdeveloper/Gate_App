@@ -113,7 +113,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
               child: VttChip(
                 label: enabled ? 'On' : 'Off',
                 color: enabled ? const Color(0xFF2E7D32) : const Color(0xFF757575),
-                icon: enabled ? Icons.check_circle_rounded : Icons.pause_circle_outline_rounded,
+                icon: enabled ? Icons.check_circle_outlined : Icons.pause_circle_outline_outlined,
               ),
             ),
         ],
@@ -178,12 +178,12 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
             children: [
               FilledButton.icon(
                 onPressed: _busy ? null : _chooseTemplate,
-                icon: const Icon(Icons.auto_awesome_motion_rounded),
+                icon: const Icon(Icons.auto_awesome_motion_outlined),
                 label: const Text('Use a ready-made set'),
               ),
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _editCheckpoint(null),
-                icon: const Icon(Icons.add_rounded),
+                icon: const Icon(Icons.add_outlined),
                 label: const Text('Add checkpoint'),
               ),
             ],
@@ -244,12 +244,12 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
               children: [
                 IconButton(
                   tooltip: 'Move up',
-                  icon: const Icon(Icons.arrow_upward_rounded),
+                  icon: const Icon(Icons.arrow_upward_outlined),
                   onPressed: _busy || i == 0 ? null : () => _move(i, i - 1),
                 ),
                 IconButton(
                   tooltip: 'Move down',
-                  icon: const Icon(Icons.arrow_downward_rounded),
+                  icon: const Icon(Icons.arrow_downward_outlined),
                   onPressed: _busy || last ? null : () => _move(i, i + 1),
                 ),
                 ReorderableDragStartListener(
@@ -259,7 +259,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
                     message: 'Drag to move',
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Icon(Icons.drag_indicator_rounded),
+                      child: Icon(Icons.drag_indicator_outlined),
                     ),
                   ),
                 ),
@@ -676,7 +676,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
                 onPressed: _busy ? null : () => _editCategory(k),
               ),
             ActionChip(
-              avatar: const Icon(Icons.add_rounded, size: 18),
+              avatar: const Icon(Icons.add_outlined, size: 20),
               label: const Text('Add category'),
               onPressed: _busy ? null : () => _editCategory(null),
             ),
@@ -688,7 +688,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
             Expanded(child: Text('Vehicles', style: theme.textTheme.titleSmall)),
             FilledButton.icon(
               onPressed: _busy ? null : () => _editVehicle(null),
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(Icons.add_outlined),
               label: const Text('Add vehicle'),
             ),
           ],
@@ -702,7 +702,7 @@ class _VttSetupPageState extends ConsumerState<VttSetupPage> with SingleTickerPr
             Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                leading: Icon(Icons.local_shipping_rounded,
+                leading: Icon(Icons.local_shipping_outlined,
                     color: v.isActive ? theme.colorScheme.primary : theme.colorScheme.outline),
                 title: Text(v.vehicleNo,
                     style: TextStyle(

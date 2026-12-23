@@ -261,7 +261,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
                         : (verified.isNotEmpty
                             ? Icons.verified_outlined
                             : Icons.check_circle_outline),
-                    size: 18,
+                    size: 20,
                     color: flagged
                         ? theme.colorScheme.error
                         : Colors.green.shade600,
@@ -277,7 +277,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
                     tooltip: discarded ? 'Use this value' : 'Do not use',
                     icon: Icon(
                         discarded ? Icons.undo : Icons.close,
-                        size: 18),
+                        size: 20),
                     onPressed: () => setState(() {
                       if (discarded) {
                         _discarded.remove(key);
@@ -407,7 +407,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
     return ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
-      leading: const Icon(Icons.inventory_2_outlined, size: 18),
+      leading: const Icon(Icons.inventory_2_outlined, size: 20),
       title: Text(parts.isEmpty ? '(no description)' : parts.join(' — '),
           style: theme.textTheme.bodyMedium),
       subtitle: (item['poNumber'] ?? '').toString().isEmpty
@@ -526,7 +526,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
                     Navigator.of(context).pop();
                     widget.onRetake!();
                   },
-                  icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                  icon: const Icon(Icons.camera_alt_outlined, size: 20),
                   label: const Text('Retake'),
                 ),
               ),
@@ -544,7 +544,7 @@ class _ScanReviewSheetState extends State<ScanReviewSheet> {
                         if (scan.items.isNotEmpty) out['items'] = scan.items;
                         Navigator.of(context).pop(out);
                       },
-                icon: const Icon(Icons.edit_note, size: 18),
+                icon: const Icon(Icons.edit_note, size: 20),
                 label: Text(applying == 0
                     ? 'Nothing to fill'
                     : 'Fill $applying field${applying == 1 ? '' : 's'}'),

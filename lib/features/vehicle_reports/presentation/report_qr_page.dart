@@ -175,7 +175,7 @@ class _ReportQrPageState extends ConsumerState<ReportQrPage> {
           if (link != null)
             IconButton(
               tooltip: 'Copy link',
-              icon: const Icon(Icons.link_rounded),
+              icon: const Icon(Icons.link_outlined),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: reportUrl(link)));
                 if (!context.mounted) return;
@@ -188,7 +188,7 @@ class _ReportQrPageState extends ConsumerState<ReportQrPage> {
           if (link != null)
             TextButton.icon(
               onPressed: _busy ? null : _regenerate,
-              icon: const Icon(Icons.autorenew_rounded, size: 18),
+              icon: const Icon(Icons.autorenew_outlined, size: 20),
               label: const Text('New QR code'),
             ),
           const SizedBox(width: 8),

@@ -152,7 +152,7 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
                   onPressed: _saving || _rows.isEmpty ? null : () => _save(print: true),
                   icon: _saving
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.print_rounded),
+                      : const Icon(Icons.print_outlined),
                   label: Text('Save & print ${_rows.length} sticker${_rows.length == 1 ? '' : 's'}'),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 ),
@@ -200,7 +200,7 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final loc in s.locations)
                 ActionChip(
-                  avatar: Icon(picked.contains(loc.location) ? Icons.check_rounded : Icons.add_rounded, size: 18),
+                  avatar: Icon(picked.contains(loc.location) ? Icons.check_outlined : Icons.add_outlined, size: 20),
                   label: Text('${loc.location}  ·  ${qtyLabel(loc.available)} in stock'
                       '${loc.storageType != null ? '  ·  ${loc.storageType}' : ''}'),
                   backgroundColor: loc.usable ? null : theme.colorScheme.surfaceContainerHighest,
@@ -208,7 +208,7 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
                 ),
               for (final (loc, qty) in s.recent.where((r) => !s.locations.any((l) => l.location == r.$1)))
                 ActionChip(
-                  avatar: Icon(picked.contains(loc) ? Icons.check_rounded : Icons.history_rounded, size: 18),
+                  avatar: Icon(picked.contains(loc) ? Icons.check_outlined : Icons.history_outlined, size: 20),
                   label: Text('$loc  ·  ${qtyLabel(qty)} put here since the LX02'),
                   onPressed: picked.contains(loc) ? null : () => _add(location: loc, suggested: true),
                 ),
@@ -255,7 +255,7 @@ class _PutAwayLinePageState extends ConsumerState<PutAwayLinePage> {
                     ),
                   ),
                 ),
-                IconButton(tooltip: 'Remove', onPressed: () => _removeRow(r), icon: const Icon(Icons.close_rounded)),
+                IconButton(tooltip: 'Remove', onPressed: () => _removeRow(r), icon: const Icon(Icons.close_outlined)),
               ]),
             ),
           Align(

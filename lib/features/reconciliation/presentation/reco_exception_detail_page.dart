@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/ui/widgets/loading_overlay.dart';
@@ -19,6 +18,7 @@ import '../../../core/ui/widgets/status_chip.dart';
 import '../../warehouse/domain/models/warehouse_gate_entry.dart';
 import '../../warehouse/domain/models/warehouse_reconciliation.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
+import '../../../core/ui/formatters.dart';
 
 class RecoExceptionDetailPage extends ConsumerWidget {
   final String? exceptionId;
@@ -82,10 +82,10 @@ class _RecoExceptionDetailSecurityView extends ConsumerWidget {
     final canResolve = ref.watch(permissionsProvider).can('reconciliation.resolve');
 
     final createdAt =
-        DateFormat('MMM dd, yyyy - hh:mm a').format(exc.createdAt.toLocal());
+        AppDates.full.format(exc.createdAt.toLocal());
     final parsedResolvedAt = DateTime.tryParse(exc.resolvedAt ?? '');
     final resolvedAt = parsedResolvedAt != null
-        ? DateFormat('MMM dd, yyyy - hh:mm a').format(parsedResolvedAt.toLocal())
+        ? AppDates.full.format(parsedResolvedAt.toLocal())
         : 'Not resolved';
 
     return ListView(
@@ -254,7 +254,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                     ? record.gateEntryNo!
                     : entry.gateEntryNo,
                 subtitle:
-                    'Status: ${record.displayStatus} | ${record.date != null ? DateFormat('MMM dd, yyyy - hh:mm a').format(record.date!) : 'No date'}',
+                    'Status: ${record.displayStatus} | ${record.date != null ? AppDates.full.format(record.date!) : 'No date'}',
                 trailing: _statusChip(record),
               ),
               // Everything captured by gate security at entry-creation time.
@@ -289,7 +289,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                       context,
                       'Invoice Date',
                       entry.documentDate != null
-                          ? DateFormat('MMM dd, yyyy')
+                          ? AppDates.date
                               .format(entry.documentDate!.toLocal())
                           : '',
                       isMob,
@@ -298,7 +298,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                       context,
                       'Entry Time',
                       entry.entryTime != null
-                          ? DateFormat('MMM dd, yyyy - hh:mm a')
+                          ? AppDates.full
                               .format(entry.entryTime!.toLocal())
                           : '',
                       isMob,
@@ -307,7 +307,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                       context,
                       'Gate Out Time',
                       entry.gateOutTimestamp != null
-                          ? DateFormat('MMM dd, yyyy - hh:mm a')
+                          ? AppDates.full
                               .format(entry.gateOutTimestamp!.toLocal())
                           : '',
                       isMob,
@@ -389,7 +389,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                       context,
                       'GRN Posting Date',
                       record.grnPostingDate != null
-                          ? DateFormat('MMM dd, yyyy')
+                          ? AppDates.date
                               .format(record.grnPostingDate!.toLocal())
                           : '-',
                       isMob,
@@ -398,7 +398,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                       context,
                       'GRN Invoice Date',
                       record.grnInvoiceDate != null
-                          ? DateFormat('MMM dd, yyyy')
+                          ? AppDates.date
                               .format(record.grnInvoiceDate!.toLocal())
                           : '-',
                       isMob,
@@ -716,7 +716,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
     final grnQty = record.grnQty;
     // Invoice dates: what the gate typed vs the SAP GRN upload's invoiceDate.
     String day(DateTime? d) =>
-        d == null ? '' : DateFormat('dd MMM yyyy').format(d.toLocal());
+        d == null ? '' : AppDates.date.format(d.toLocal());
     final entryInvoiceDate = day(entry.documentDate);
     final grnInvoiceDate = day(record.grnInvoiceDate);
 
@@ -1063,7 +1063,7 @@ class _DuplicateGrnList extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.copy_all,
-                            size: 14, color: Colors.deepOrange),
+                            size: 16, color: Colors.deepOrange),
                         const SizedBox(width: 6),
                         Text(
                           grn,

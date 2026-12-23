@@ -224,7 +224,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
           if (settings?.canManage ?? false)
             PopupMenuButton<String>(
               tooltip: 'Settings',
-              icon: const Icon(Icons.tune_rounded),
+              icon: const Icon(Icons.tune_outlined),
               onSelected: (v) => v == 'serials' ? _setTracking(!tracking) : _setEnabled(!enabled),
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'toggle', child: Text(enabled ? 'Switch off Stock & dispatch' : 'Switch on Stock & dispatch')),
@@ -239,7 +239,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
           if (enabled && tracking)
             IconButton(
               tooltip: 'Find a label',
-              icon: const Icon(Icons.manage_search_rounded),
+              icon: const Icon(Icons.manage_search_outlined),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LabelLookupPage())),
             ),
           if (enabled && canReport)
@@ -249,7 +249,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StockReportsPage())),
             ),
           if (enabled)
-            IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded)),
+            IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_outlined)),
           const SizedBox(width: 8),
         ],
       ),
@@ -259,7 +259,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                 padding: EdgeInsets.fromLTRB(16, 8, 16, mob ? 88 : 12),
                 child: FilledButton.icon(
                   onPressed: () => _dispatch(picked),
-                  icon: const Icon(Icons.outbox_rounded),
+                  icon: const Icon(Icons.outbox_outlined),
                   label: Text('Dispatch ${picked.length} item${picked.length == 1 ? '' : 's'} (up to ${qtyLabel(pickedQty)})'),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                 ),
@@ -292,9 +292,8 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                     padding: EdgeInsets.fromLTRB(mob ? 16 : 24, 16, mob ? 16 : 24, mob ? 96 : 24),
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      SectionHeader(
-                        title: 'Stock',
-                        subtitle: '$_total count sheet${_total == 1 ? '' : 's'}${_open ? ' with stock left' : ''}. '
+                      PageSummary(
+                        text: '$_total count sheet${_total == 1 ? '' : 's'}${_open ? ' with stock left' : ''}. '
                             '${canDispatch ? 'Tick items and tap Dispatch.' : 'Tap a count sheet for its dispatches.'}',
                       ),
                       const SizedBox(height: 12),
@@ -370,7 +369,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                           Center(
                             child: TextButton.icon(
                               onPressed: _loadingMore ? null : _loadMore,
-                              icon: const Icon(Icons.expand_more_rounded),
+                              icon: const Icon(Icons.expand_more_outlined),
                               label: const Text('Show more'),
                             ),
                           ),
@@ -424,7 +423,7 @@ class _SheetCard extends StatelessWidget {
                   ),
                   if (s.dispatchCount > 0)
                     Text('${s.dispatchCount} dispatch${s.dispatchCount == 1 ? '' : 'es'}', style: muted),
-                  const Icon(Icons.chevron_right_rounded),
+                  const Icon(Icons.chevron_right_outlined),
                 ],
               ),
             ),

@@ -163,7 +163,7 @@ class _SupervisorSheetPageState extends ConsumerState<SupervisorSheetPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Count Sheet ${widget.countSheetNo}'),
-        actions: [IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded))],
+        actions: [IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_outlined))],
       ),
       body: s == null
           ? (_loading
@@ -243,13 +243,13 @@ class _DockCard extends StatelessWidget {
             child: s.canDockIn
                 ? FilledButton.icon(
                     onPressed: onDockIn,
-                    icon: const Icon(Icons.login_rounded),
+                    icon: const Icon(Icons.login_outlined),
                     label: const Text('Dock In'),
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                   )
                 : FilledButton.icon(
                     onPressed: onDockOut,
-                    icon: const Icon(Icons.logout_rounded),
+                    icon: const Icon(Icons.logout_outlined),
                     label: const Text('Dock Out'),
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: supervisorBlue),
                   ),
@@ -281,9 +281,9 @@ class _InvoiceCard extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final inv = invoice;
     final (label, color, icon) = switch (inv.status) {
-      InvoiceCheck.accepted => ('Accepted', supervisorGreen, Icons.check_circle_rounded),
-      InvoiceCheck.onHold => ('On hold', Colors.red.shade700, Icons.pause_circle_rounded),
-      InvoiceCheck.pending => ('To check', supervisorOrange, Icons.help_outline_rounded),
+      InvoiceCheck.accepted => ('Accepted', supervisorGreen, Icons.check_circle_outlined),
+      InvoiceCheck.onHold => ('On hold', Colors.red.shade700, Icons.pause_circle_outlined),
+      InvoiceCheck.pending => ('To check', supervisorOrange, Icons.help_outline_outlined),
     };
     final locked = inv.putAway > 0;
     return VistarCard(
@@ -342,7 +342,7 @@ class _InvoiceCard extends StatelessWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: locked ? null : onHold,
-                icon: const Icon(Icons.pause_rounded),
+                icon: const Icon(Icons.pause_outlined),
                 label: Text(inv.status == InvoiceCheck.onHold ? 'Change reason' : 'Hold'),
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
               ),
@@ -351,7 +351,7 @@ class _InvoiceCard extends StatelessWidget {
             Expanded(
               child: FilledButton.icon(
                 onPressed: inv.status == InvoiceCheck.accepted ? null : onAccept,
-                icon: const Icon(Icons.check_rounded),
+                icon: const Icon(Icons.check_outlined),
                 label: const Text('Accept'),
                 style: FilledButton.styleFrom(backgroundColor: supervisorGreen),
               ),

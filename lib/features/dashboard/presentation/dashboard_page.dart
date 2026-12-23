@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
@@ -32,6 +31,8 @@ import '../../../core/ui/widgets/progress_dialog.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
 import '../../warehouse/domain/models/warehouse_reconciliation.dart';
 import '../../warehouse/domain/models/reconciliation_dashboard.dart';
+import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/updated_ago.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -52,9 +53,8 @@ class DashboardPage extends ConsumerWidget {
         role == UserRole.admin;
     final isExecutive = role == UserRole.warehouseExecutive;
 
-    String title = 'Operations Dashboard';
-    if (isManager) title = 'Manager Dashboard';
-    if (isExecutive) title = 'Warehouse Dashboard';
+    // One name for every role (the menu says Dashboard too).
+    const title = 'Dashboard';
 
     // Only auto-refresh the providers the *currently rendered* dashboard
     // actually reads. The old list also invalidated providers consumed by
@@ -85,10 +85,10 @@ class DashboardPage extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
-          title: Row(
+          title: const Row(
             children: [
-              const RibbonAccentBar(height: 22),
-              const SizedBox(width: 10),
+              RibbonAccentBar(height: 22),
+              SizedBox(width: 10),
               Flexible(
                 child: Text(title, overflow: TextOverflow.ellipsis),
               ),
@@ -98,7 +98,7 @@ class DashboardPage extends ConsumerWidget {
             if (!isMobile(context) && perms.can('vendor_master.view'))
               TextButton.icon(
                 onPressed: () => context.go('/app/vendor-master'),
-                icon: const Icon(Icons.store_rounded),
+                icon: const Icon(Icons.store_outlined),
                 label: Text(
                   isMobile(context) ? '' : 'Vendors',
                 ),
@@ -108,14 +108,14 @@ class DashboardPage extends ConsumerWidget {
             if (!isMobile(context) && perms.can('admin.users'))
               TextButton.icon(
                 onPressed: () => context.go('/app/users'),
-                icon: const Icon(Icons.manage_accounts_rounded),
+                icon: const Icon(Icons.manage_accounts_outlined),
                 label: Text(isMobile(context) ? '' : 'Users'),
               ),
             // Roles & access: what each role may do (admin).
             if (!isMobile(context) && perms.can('admin.roles'))
               TextButton.icon(
                 onPressed: () => context.go('/app/roles'),
-                icon: const Icon(Icons.admin_panel_settings_rounded),
+                icon: const Icon(Icons.admin_panel_settings_outlined),
                 label: Text(isMobile(context) ? '' : 'Roles'),
               ),
             if (role.isAdminOrWarehouseManager)
@@ -132,9 +132,19 @@ class DashboardPage extends ConsumerWidget {
                   isMobile(context) ? '' : 'Change Password',
                 ),
               ),
+            if (!isMobile(context))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Center(
+                  child: ProviderUpdatedAgo(
+                    provider: watchedProviders.first
+                        as ProviderListenable<AsyncValue<Object?>>,
+                  ),
+                ),
+              ),
             IconButton(
               tooltip: 'Refresh now',
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(Icons.refresh_outlined),
               onPressed: () {
                 for (final p in watchedProviders) {
                   ref.invalidate(p);
@@ -672,7 +682,7 @@ class _ReconciliationSummaryCards extends StatelessWidget {
       _StatCard(
         title: 'Total Exceptions',
         value: summary.totalExceptions.toString(),
-        icon: Icons.warning_amber_rounded,
+        icon: Icons.warning_amber_outlined,
         color: Colors.red,
         width: isMob ? double.infinity : 220,
       ),
@@ -928,7 +938,7 @@ Widget _statusChip(String label, Color color) {
 
 String _formatRecoDate(DateTime? date) {
   if (date == null) return 'N/A';
-  return DateFormat('MMM dd, yyyy - hh:mm a').format(date.toLocal());
+  return AppDates.full.format(date.toLocal());
 }
 
 class _KpiSection extends StatelessWidget {
@@ -974,7 +984,7 @@ class _KpiSection extends StatelessWidget {
       StatCard(
         title: 'Quantity Mismatch Cases',
         value: metrics.quantityMismatchCases.toString(),
-        icon: Icons.warning_amber_rounded,
+        icon: Icons.warning_amber_outlined,
         color: Colors.redAccent,
       ),
       StatCard(
@@ -1122,7 +1132,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
     final proceed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.logout_rounded, color: _errorColor, size: 32),
+        icon: const Icon(Icons.logout_outlined, color: _errorColor, size: 32),
         title: Text('Gate Out $vehicle?'),
         content: SingleChildScrollView(
           child: Column(
@@ -1171,7 +1181,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: _errorColor),
             onPressed: () => Navigator.of(ctx).pop(true),
-            icon: const Icon(Icons.logout_rounded, size: 18),
+            icon: const Icon(Icons.logout_outlined, size: 20),
             label: const Text('Confirm Gate Out'),
           ),
         ],
@@ -1254,7 +1264,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
             visualDensity: VisualDensity.compact,
           ),
           onPressed: () => _gateOut(v),
-          icon: const Icon(Icons.logout_rounded, size: 18),
+          icon: const Icon(Icons.logout_outlined, size: 20),
           label: const Text('Gate Out'),
         );
 
@@ -1286,7 +1296,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
           child: Row(
             children: [
               const Icon(Icons.local_shipping_outlined,
-                  size: 18, color: _errorColor),
+                  size: 20, color: _errorColor),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1347,7 +1357,7 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
           children: [
             Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
+                const Icon(Icons.warning_amber_outlined,
                     color: _errorColor, size: 24),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1381,8 +1391,8 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
                 style: TextButton.styleFrom(foregroundColor: _errorColor),
                 onPressed: () => setState(() => _showAll = !_showAll),
                 icon: Icon(_showAll
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded),
+                    ? Icons.expand_less_outlined
+                    : Icons.expand_more_outlined),
                 label: Text(_showAll
                     ? 'Show less'
                     : 'Show all ${vehicles.length} (+ $remaining more)'),
@@ -1402,12 +1412,10 @@ class _TatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vtatValue = metrics.gateTat > 0
-        ? '${metrics.gateTat.toStringAsFixed(0)} mins'
-        : 'N/A';
-    final didoValue = metrics.dockTat > 0
-        ? '${metrics.dockTat.toStringAsFixed(0)} mins'
-        : 'N/A';
+    final vtatValue =
+        metrics.gateTat > 0 ? formatMinutes(metrics.gateTat) : 'N/A';
+    final didoValue =
+        metrics.dockTat > 0 ? formatMinutes(metrics.dockTat) : 'N/A';
 
     return Card(
       elevation: 0,
@@ -1610,10 +1618,10 @@ class _StatCard extends StatelessWidget {
                 height: 44,
                 width: 44,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: color),
+                child: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(

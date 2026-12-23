@@ -50,7 +50,7 @@ class _LabelLookupPageState extends ConsumerState<LabelLookupPage> {
           const SizedBox(height: 16),
           if (_error != null) Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
           if (h != null && h.isEmpty)
-            StockMessage(icon: Icons.help_outline_rounded, text: '$_label was never scanned in.'),
+            StockMessage(icon: Icons.help_outline_outlined, text: '$_label was never scanned in.'),
           if (h != null && h.isNotEmpty) ...[
             Text(_label!, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, letterSpacing: 1)),
             const SizedBox(height: 8),
@@ -63,7 +63,7 @@ class _LabelLookupPageState extends ConsumerState<LabelLookupPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        Icon(s.inStock ? Icons.inventory_2_rounded : Icons.outbox_rounded,
+                        Icon(s.inStock ? Icons.inventory_2_outlined : Icons.outbox_outlined,
                             color: s.inStock ? stockGreen : stockBlue),
                         const SizedBox(width: 8),
                         Text(s.inStock ? 'In stock' : 'Dispatched',

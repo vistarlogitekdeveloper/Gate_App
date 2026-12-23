@@ -62,7 +62,7 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
       floatingActionButton: canDispatch && open.isNotEmpty
           ? FloatingActionButton.extended(
               onPressed: () => _dispatch(open),
-              icon: const Icon(Icons.outbox_rounded),
+              icon: const Icon(Icons.outbox_outlined),
               label: const Text('Dispatch'),
             )
           : null,
@@ -136,7 +136,7 @@ class _StockSheetPageState extends ConsumerState<StockSheetPage> {
                                           .push<bool>(MaterialPageRoute(builder: (_) => ScanInPage(line: l)));
                                       if (changed == true) _load();
                                     },
-                                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                                    icon: const Icon(Icons.qr_code_scanner_outlined, size: 20),
                                     label: Text(l.scanned < l.pieces ? 'Scan in' : 'Labels'),
                                   ),
                                 if (canDispatch && stockLineCanGo(l, tracking: tracking))

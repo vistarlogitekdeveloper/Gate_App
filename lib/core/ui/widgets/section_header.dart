@@ -61,3 +61,43 @@ class SectionHeader extends StatelessWidget {
     );
   }
 }
+
+/// The one line under a screen's title bar: what is on the screen and how
+/// many ("3 count sheets with stock left"). The title bar already names the
+/// screen, so there is no second heading.
+class PageSummary extends StatelessWidget {
+  final String text;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+
+  const PageSummary({
+    super.key,
+    required this.text,
+    this.trailing,
+    this.padding = const EdgeInsets.only(top: 12, bottom: 12),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 12),
+            trailing!,
+          ],
+        ],
+      ),
+    );
+  }
+}

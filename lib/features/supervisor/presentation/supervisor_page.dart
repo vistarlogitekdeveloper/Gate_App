@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/logout_action.dart';
@@ -14,8 +13,10 @@ import '../../stock/presentation/stock_widgets.dart' show StockMessage;
 import '../data/supervisor_repository.dart';
 import '../domain/supervisor_models.dart';
 import 'supervisor_sheet_page.dart';
+import '../../../core/ui/formatters.dart';
+import '../../../core/ui/widgets/updated_ago.dart';
 
-final supervisorTime = DateFormat('dd MMM, hh:mm a');
+final supervisorTime = AppDates.short;
 
 /// Supervisor: count sheets of vehicles that came in. Open one to dock it in
 /// and out and to Accept or Hold each invoice.
@@ -31,6 +32,8 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
 
   final _searchCtrl = TextEditingController();
   Timer? _debounce;
+  Timer? _autoRefresh;
+  DateTime? _loadedAt;
   String _search = '';
   bool _open = true;
   bool _loading = true;
@@ -46,21 +49,31 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
   void initState() {
     super.initState();
     _load();
+    // Others dock and check vehicles too: keep the list current, like
+    // Vehicles at Gate. Skipped while a sheet is open or more pages are shown.
+    _autoRefresh = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || _loading || _loadingMore || _page > 1) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      _load(quiet: true);
+    });
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _autoRefresh?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     final seq = ++_seq;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final p = await ref.read(supervisorRepositoryProvider).list(open: _open, search: _search, limit: _pageSize);
       if (!mounted || seq != _seq) return;
@@ -70,12 +83,14 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
         _pages = p.totalPages;
         _total = p.total;
         _loading = false;
+        _error = null;
+        _loadedAt = DateTime.now();
       });
     } catch (e) {
       if (!mounted || seq != _seq) return;
       setState(() {
         _loading = false;
-        _error = e.toString().replaceFirst('Exception: ', '');
+        if (!quiet) _error = e.toString().replaceFirst('Exception: ', '');
       });
     }
   }
@@ -122,21 +137,21 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
         backgroundColor: Colors.transparent,
         title: const Row(children: [RibbonAccentBar(height: 22), SizedBox(width: 10), Flexible(child: Text('Dock & Check'))]),
         actions: [
-          IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded)),
+          IconButton(tooltip: 'Refresh', onPressed: _loading ? null : () => _load(), icon: const Icon(Icons.refresh_outlined)),
           if (mob) const LogoutAction(),
           const SizedBox(width: 8),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => _load(),
         child: ListView(
           padding: EdgeInsets.fromLTRB(mob ? 16 : 24, 16, mob ? 16 : 24, mob ? 96 : 24),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SectionHeader(
-              title: 'Dock & Check',
-              subtitle: '$_total count sheet${_total == 1 ? '' : 's'}${_open ? ' with work left' : ''}. '
+            PageSummary(
+              text: '$_total count sheet${_total == 1 ? '' : 's'}${_open ? ' with work left' : ''}. '
                   'Open one to dock the vehicle in / out and accept or hold its invoices.',
+              trailing: mob ? null : UpdatedAgo(at: _loadedAt),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -182,7 +197,7 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
                 icon: Icons.error_outline,
                 color: Theme.of(context).colorScheme.error,
                 text: _error!,
-                action: TextButton(onPressed: _load, child: const Text('Try again')),
+                action: TextButton(onPressed: () => _load(), child: const Text('Try again')),
               )
             else if (_sheets.isEmpty)
               StockMessage(
@@ -204,7 +219,7 @@ class _SupervisorScreenState extends ConsumerState<SupervisorScreen> {
                 Center(
                   child: TextButton.icon(
                     onPressed: _loadingMore ? null : _loadMore,
-                    icon: const Icon(Icons.expand_more_rounded),
+                    icon: const Icon(Icons.expand_more_outlined),
                     label: const Text('Show more'),
                   ),
                 ),
@@ -231,7 +246,7 @@ class SupervisorChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 4)],
+          if (icon != null) ...[Icon(icon, size: 16, color: color), const SizedBox(width: 4)],
           Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
         ]),
       );
@@ -245,16 +260,16 @@ const supervisorBlue = Color(0xFF1565C0);
 Widget dockChip(SupervisorSheet s) {
   if (s.dockOutAt != null) {
     return SupervisorChip(
-        text: 'Docked out ${supervisorTime.format(s.dockOutAt!)}', color: Colors.blueGrey, icon: Icons.logout_rounded);
+        text: 'Docked out ${supervisorTime.format(s.dockOutAt!)}', color: Colors.blueGrey, icon: Icons.logout_outlined);
   }
   if (s.dockInAt != null) {
     return SupervisorChip(
         text: 'At dock${s.dockNo != null ? ' ${s.dockNo}' : ''} since ${supervisorTime.format(s.dockInAt!)}',
         color: supervisorBlue,
-        icon: Icons.login_rounded);
+        icon: Icons.login_outlined);
   }
-  if (s.gone) return const SupervisorChip(text: 'Gone out of gate', color: Colors.grey, icon: Icons.exit_to_app_rounded);
-  return const SupervisorChip(text: 'Not docked yet', color: supervisorOrange, icon: Icons.schedule_rounded);
+  if (s.gone) return const SupervisorChip(text: 'Gone out of gate', color: Colors.grey, icon: Icons.exit_to_app_outlined);
+  return const SupervisorChip(text: 'Not docked yet', color: supervisorOrange, icon: Icons.schedule_outlined);
 }
 
 class SupervisorSheetCard extends StatelessWidget {
@@ -282,7 +297,7 @@ class SupervisorSheetCard extends StatelessWidget {
                 child: Text('Count Sheet ${s.countSheetNo}',
                     style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               ),
-              const Icon(Icons.chevron_right_rounded),
+              const Icon(Icons.chevron_right_outlined),
             ]),
             Text(
               [
@@ -299,9 +314,9 @@ class SupervisorSheetCard extends StatelessWidget {
                 text: '${s.invoices} invoice${s.invoices == 1 ? '' : 's'}',
                 color: theme.colorScheme.onSurfaceVariant,
               ),
-              if (s.accepted > 0) SupervisorChip(text: '${s.accepted} accepted', color: supervisorGreen, icon: Icons.check_rounded),
-              if (s.onHold > 0) SupervisorChip(text: '${s.onHold} on hold', color: Colors.red.shade700, icon: Icons.pause_rounded),
-              if (s.pending > 0) SupervisorChip(text: '${s.pending} to check', color: supervisorOrange, icon: Icons.help_outline_rounded),
+              if (s.accepted > 0) SupervisorChip(text: '${s.accepted} accepted', color: supervisorGreen, icon: Icons.check_outlined),
+              if (s.onHold > 0) SupervisorChip(text: '${s.onHold} on hold', color: Colors.red.shade700, icon: Icons.pause_outlined),
+              if (s.pending > 0) SupervisorChip(text: '${s.pending} to check', color: supervisorOrange, icon: Icons.help_outline_outlined),
             ]),
           ],
         ),

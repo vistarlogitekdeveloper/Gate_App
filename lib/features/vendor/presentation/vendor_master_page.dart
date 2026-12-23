@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
@@ -21,6 +20,7 @@ import 'controllers/vendor_providers.dart';
 import '../domain/models/vendor.dart';
 import 'widgets/vendor_form_dialog.dart';
 import '../domain/vendor_template_service.dart';
+import '../../../core/ui/formatters.dart';
 
 class VendorMasterPage extends ConsumerStatefulWidget {
   const VendorMasterPage({super.key});
@@ -285,18 +285,18 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
             IconButton(
               tooltip: 'Download template',
               onPressed: _downloadTemplate,
-              icon: const Icon(Icons.download_rounded),
+              icon: const Icon(Icons.download_outlined),
             ),
           if (mob && _isAdmin)
             IconButton(
               tooltip: 'Import from Excel',
               onPressed: _openImport,
-              icon: const Icon(Icons.upload_file_rounded),
+              icon: const Icon(Icons.upload_file_outlined),
             ),
           IconButton(
             tooltip: 'Refresh',
             onPressed: () => ref.invalidate(vendorListProvider),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_outlined),
           ),
           const ThemeToggleButton(),
           const SizedBox(width: 8),
@@ -325,9 +325,8 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
           padding: EdgeInsets.symmetric(horizontal: mob ? 16 : 24, vertical: 16),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            SectionHeader(
-              title: 'Manage Vendors',
-              subtitle: 'Search, add, update or remove vendor master records, '
+            PageSummary(
+              text: 'Search, add, update or remove vendor master records, '
                   'with each vendor\'s purchase orders and materials.',
               trailing: mob
                   ? null
@@ -339,20 +338,20 @@ class _VendorMasterPageState extends ConsumerState<VendorMasterPage> {
                         if (MediaQuery.sizeOf(context).width >= 1280)
                           OutlinedButton.icon(
                             onPressed: _downloadTemplate,
-                            icon: const Icon(Icons.download_rounded),
+                            icon: const Icon(Icons.download_outlined),
                             label: const Text('Download Template'),
                           )
                         else
                           IconButton.outlined(
                             tooltip: 'Download template',
                             onPressed: _downloadTemplate,
-                            icon: const Icon(Icons.download_rounded),
+                            icon: const Icon(Icons.download_outlined),
                           ),
                         const SizedBox(width: 12),
                         if (_isAdmin) ...[
                           OutlinedButton.icon(
                             onPressed: _openImport,
-                            icon: const Icon(Icons.upload_file_rounded),
+                            icon: const Icon(Icons.upload_file_outlined),
                             label: const Text('Import from Excel'),
                           ),
                           const SizedBox(width: 12),
@@ -470,7 +469,7 @@ class _FilterBar extends StatelessWidget {
                   searchCtrl.clear();
                   onSearchChanged('');
                 },
-                icon: const Icon(Icons.close_rounded),
+                icon: const Icon(Icons.close_outlined),
               ),
       ),
     );
@@ -910,7 +909,7 @@ class _ImportPreviewDialog extends StatelessWidget {
               backgroundColor: s.deleted > 0 ? error : null,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            icon: const Icon(Icons.published_with_changes_rounded, size: 18),
+            icon: const Icon(Icons.published_with_changes_outlined, size: 20),
             label: const Text('Replace vendor master'),
           ),
       ],
@@ -1038,7 +1037,7 @@ class _EmptyState extends ConsumerWidget {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh, size: 18),
+              icon: const Icon(Icons.refresh, size: 20),
               label: const Text('Retry'),
             ),
           ],
@@ -1100,7 +1099,7 @@ class _DeleteVendorDialogState extends State<_DeleteVendorDialog> {
     return AlertDialog(
       title: Row(
         children: [
-          Icon(Icons.warning_amber_rounded,
+          Icon(Icons.warning_amber_outlined,
               color: theme.colorScheme.error),
           const SizedBox(width: 10),
           const Expanded(child: Text('Delete Vendor')),
@@ -1163,5 +1162,5 @@ class _DeleteVendorDialogState extends State<_DeleteVendorDialog> {
 
 String _formatDate(DateTime? d) {
   if (d == null) return '-';
-  return DateFormat('MMM dd, yyyy').format(d.toLocal());
+  return AppDates.date.format(d.toLocal());
 }

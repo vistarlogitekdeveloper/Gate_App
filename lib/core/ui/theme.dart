@@ -31,7 +31,8 @@ class VistarTokens {
   static const darkLine2 = Color(0x21FFFFFF); // rgba(255,255,255,.13)
   static const darkTxt = Color(0xFFF2EEFB);
   static const darkTxt2 = Color(0xFFB9B2D6);
-  static const darkTxt3 = Color(0xFF7E769B);
+  // Caption text. Both pass 4.5:1 (WCAG AA) on every surface of their theme.
+  static const darkTxt3 = Color(0xFF8C84A8);
 
   // Light surface scale (premium near-white, ribbon-friendly)
   static const lightBg = Color(0xFFF6F4FB);
@@ -43,7 +44,7 @@ class VistarTokens {
   static const lightLine2 = Color(0x21000000);
   static const lightTxt = Color(0xFF15121F);
   static const lightTxt2 = Color(0xFF4A4561);
-  static const lightTxt3 = Color(0xFF8A839E);
+  static const lightTxt3 = Color(0xFF6A6382);
 
   static const radius = 16.0;
   static const radiusSm = 11.0;

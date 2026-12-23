@@ -144,7 +144,7 @@ class _LabelScannerState extends State<LabelScanner> {
                     top: 6,
                     child: IconButton.filledTonal(
                       tooltip: 'Close camera',
-                      icon: const Icon(Icons.videocam_off_rounded),
+                      icon: const Icon(Icons.videocam_off_outlined),
                       onPressed: () => setState(() {
                         _camera?.dispose();
                         _camera = null;
@@ -158,7 +158,7 @@ class _LabelScannerState extends State<LabelScanner> {
         else
           OutlinedButton.icon(
             onPressed: () => setState(_startCamera),
-            icon: const Icon(Icons.qr_code_scanner_rounded),
+            icon: const Icon(Icons.qr_code_scanner_outlined),
             label: const Text('Scan with camera'),
           ),
         const SizedBox(height: 10),
@@ -174,7 +174,7 @@ class _LabelScannerState extends State<LabelScanner> {
             prefixIcon: const Icon(Icons.barcode_reader),
             suffixIcon: IconButton(
               tooltip: 'Add',
-              icon: const Icon(Icons.keyboard_return_rounded),
+              icon: const Icon(Icons.keyboard_return_outlined),
               onPressed: () => _take(_box.text, typed: true),
             ),
           ),

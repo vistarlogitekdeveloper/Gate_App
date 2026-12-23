@@ -13,10 +13,10 @@ class ThemeToggleButton extends ConsumerWidget {
     final controller = ref.read(themeControllerProvider.notifier);
 
     final (icon, tooltip) = switch (mode) {
-      ThemeMode.light => (Icons.light_mode_rounded, 'Theme: light (click for dark)'),
-      ThemeMode.dark => (Icons.dark_mode_rounded, 'Theme: dark (click for system)'),
+      ThemeMode.light => (Icons.light_mode_outlined, 'Theme: light (click for dark)'),
+      ThemeMode.dark => (Icons.dark_mode_outlined, 'Theme: dark (click for system)'),
       ThemeMode.system =>
-        (Icons.brightness_auto_rounded, 'Theme: system (click for light)'),
+        (Icons.brightness_auto_outlined, 'Theme: system (click for light)'),
     };
 
     return IconButton(
