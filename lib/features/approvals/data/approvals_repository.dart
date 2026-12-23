@@ -141,6 +141,9 @@ class HeldEntry {
 class ApprovalStatus {
   /// The organisation has blocked materials switched on.
   final bool enabled;
+
+  /// Every invoice of a new gate entry needs its material number.
+  final bool materialRequired;
   final bool canDecide;
   final int pending;
 
@@ -151,11 +154,17 @@ class ApprovalStatus {
   final bool known;
 
   const ApprovalStatus(
-      {this.enabled = false, this.canDecide = false, this.pending = 0, this.decisions = const [], this.known = false});
+      {this.enabled = false,
+      this.materialRequired = false,
+      this.canDecide = false,
+      this.pending = 0,
+      this.decisions = const [],
+      this.known = false});
   static const off = ApprovalStatus();
 
   factory ApprovalStatus.fromJson(Map<String, dynamic> j) => ApprovalStatus(
         enabled: j['enabled'] == true,
+        materialRequired: j['materialRequired'] == true,
         canDecide: j['canDecide'] == true,
         pending: j['pending'] is int ? j['pending'] as int : 0,
         decisions: _maps(j['decisions']).map(HeldEntry.fromJson).toList(),
@@ -341,6 +350,7 @@ class ApprovalStatusController extends Notifier<ApprovalStatus> {
     final ids = read.map((e) => e.id).toList();
     state = ApprovalStatus(
       enabled: state.enabled,
+      materialRequired: state.materialRequired,
       canDecide: state.canDecide,
       pending: state.pending,
       decisions: state.decisions.where((d) => !ids.contains(d.id)).toList(),

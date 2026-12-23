@@ -73,7 +73,7 @@ class _Save extends GateEntryFormController {
 }
 
 const _guard = ApprovalStatus(enabled: true, known: true);
-final _material = find.widgetWithText(TextFormField, 'Material / Part Number (Optional)');
+final _material = find.ancestor(of: find.textContaining('Material / Part Number'), matching: find.byType(TextFormField));
 
 void main() {
   late _Approvals approvals;
@@ -197,6 +197,36 @@ void main() {
     expect(find.text('Blocked material'), findsNothing);
     await tapButton(t, 'Confirm Gate Entry');
     expect(_Save.sent.single['request_approval'], false);
+  });
+
+  testWidgets('where it is required, nothing is saved without a material number, admin or not', (t) async {
+    for (final decides in [false, true]) {
+      await open(t, ApprovalStatus(enabled: true, materialRequired: true, canDecide: decides, known: true));
+      expect(find.text('Material / Part Number *'), findsOneWidget);
+      await fillRest(t);
+      await tapButton(t, 'Confirm Gate Entry');
+      expect(find.text('Enter the material number'), findsOneWidget);
+      await material(t, '-');
+      await tapButton(t, 'Confirm Gate Entry');
+      expect(_Save.sent, isEmpty);
+      await material(t, 'FREE1');
+      await tapButton(t, 'Confirm Gate Entry');
+      expect(_Save.sent, hasLength(1));
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('elsewhere it stays optional', (t) async {
+    await open(t, const ApprovalStatus(known: true));
+    expect(find.text('Material / Part Number (Optional)'), findsOneWidget);
+    await fillRest(t);
+    await tapButton(t, 'Confirm Gate Entry');
+    expect(_Save.sent, hasLength(1));
+  });
+
+  test('the server says whether it is required', () {
+    expect(ApprovalStatus.fromJson(const {'enabled': true, 'materialRequired': true}).materialRequired, true);
+    expect(ApprovalStatus.fromJson(const {'enabled': true}).materialRequired, false); // older server
   });
 
   testWidgets('an admin, and an organisation without it, are never asked', (t) async {

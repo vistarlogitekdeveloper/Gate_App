@@ -679,6 +679,11 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     return !s.canDecide && (s.enabled || !s.known);
   }
 
+  /// Watched, so the label is right once the server has answered. Editing a
+  /// saved entry does not ask for it.
+  bool get _materialRequired =>
+      widget.initialEntry == null && ref.watch(approvalStatusProvider.select((s) => s.materialRequired));
+
   /// Some row has a blocked material the guard is sending to the admin.
   bool get _asksApproval => _challanFields.any((f) => f.materialBlocked && f.approvalAsked);
 
@@ -1422,11 +1427,12 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     final hint = f.approvalAsked
         ? (text: 'Blocked. Fill in the form, then tap Send for approval.', warn: true)
         : _materialHint(f);
+    final required = _materialRequired;
     return TextFormField(
       controller: f.partNumberController,
       focusNode: f.partFocusNode,
       decoration: InputDecoration(
-        labelText: 'Material / Part Number (Optional)',
+        labelText: required ? 'Material / Part Number *' : 'Material / Part Number (Optional)',
         prefixIcon: const Icon(Icons.category),
         errorText: f.materialBlocked && !f.approvalAsked ? 'Blocked material. Enter another one.' : null,
         errorMaxLines: 2,
@@ -1442,7 +1448,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
             : null,
       ),
       onChanged: (_) => setState(() {}),
-      validator: (_) => null,
+      // As the server: "-" or "0" is no material number.
+      validator: (v) => required && !RegExp(r'[1-9A-Za-z]').hasMatch(v ?? '') ? 'Enter the material number' : null,
     );
   }
 
