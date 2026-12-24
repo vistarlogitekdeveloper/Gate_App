@@ -120,6 +120,8 @@ void main() {
   }
 
   Future<void> tapButton(WidgetTester t, String label) async {
+    await t.ensureVisible(find.widgetWithText(FilledButton, label).last);
+    await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, label).last);
     await t.pumpAndSettle();
   }
@@ -258,5 +260,105 @@ void main() {
       expect(approvals.asked, isEmpty);
       await t.pumpWidget(const SizedBox());
     }
+  });
+
+  group('several invoices, some with a blocked material', () {
+    Future<void> invoice(WidgetTester t, int i, String no, String code) async {
+      if (i > 0) {
+        await t.tap(find.text('Add Invoice/Challan'));
+        await t.pumpAndSettle();
+        await t.enterText(find.widgetWithText(TextFormField, 'Challan Number ${i + 1}'), no);
+        await t.tap(find.widgetWithText(TextFormField, 'Invoice Date').at(i));
+        await t.pumpAndSettle();
+        await t.tap(find.text('OK'));
+        await t.pumpAndSettle();
+      }
+      await t.enterText(_material.at(i), code);
+      await t.pump(const Duration(milliseconds: 700));
+      await t.pumpAndSettle();
+    }
+
+    List<(Object?, Object?)> sent() => [
+          for (final e in _Save.sent.single['invoice_entries'] as List) (e['challanNo'], e['partNumber']),
+        ];
+
+    testWidgets('the popup names the invoice; removed there, the others are saved', (t) async {
+      await open(t, _guard);
+      await fillRest(t);
+      await invoice(t, 0, '778812', 'FREE1');
+      await invoice(t, 1, '778813', 'K026675');
+      expect(find.text('Invoice 778813 (2 of 2)'), findsOneWidget);
+      await t.tap(find.text('Remove this invoice'));
+      await t.pumpAndSettle();
+      expect(find.text('Invoice 778813 removed.'), findsOneWidget);
+      expect(find.text('Challan Number 2'), findsNothing);
+      await tapButton(t, 'Confirm Gate Entry');
+      expect(find.text('Blocked material'), findsNothing);
+      expect(sent(), [('778812', 'FREE1')]);
+      expect(_Save.sent.single['request_approval'], false);
+    });
+
+    testWidgets('kept, nothing is saved; the first invoice can be removed on the form too', (t) async {
+      await open(t, _guard);
+      await fillRest(t);
+      expect(find.byTooltip('Remove challan'), findsNothing);
+      await invoice(t, 0, '778812', 'K026675');
+      expect(find.text('Remove this invoice'), findsNothing); // nothing else to go on with
+      await t.tap(find.text('Close'));
+      await t.pumpAndSettle();
+      await invoice(t, 1, '778813', 'FREE1');
+      expect(find.text('Blocked material. Enter another one or remove this invoice.'), findsOneWidget);
+      await tapButton(t, 'Confirm Gate Entry');
+      expect(find.text('Invoice 778812 (1 of 2)'), findsOneWidget);
+      await t.tap(find.text('Close'));
+      await t.pumpAndSettle();
+      expect(_Save.sent, isEmpty);
+
+      await t.tap(find.byTooltip('Remove challan').first);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Blocked material'), findsNothing);
+      await tapButton(t, 'Confirm Gate Entry');
+      expect(sent(), [('778813', 'FREE1')]);
+    });
+
+    testWidgets('removed while saving: each blocked one is asked about, then the guard confirms what is left', (t) async {
+      await open(t, _guard);
+      await fillRest(t);
+      await invoice(t, 0, '778812', 'K026675');
+      await t.tap(find.text('Close'));
+      await t.pumpAndSettle();
+      await invoice(t, 1, '778813', 'FREE1');
+      await invoice(t, 2, '778814', 'K026675');
+      await t.tap(find.text('Close'));
+      await t.pumpAndSettle();
+      await tapButton(t, 'Confirm Gate Entry');
+      await t.tap(find.text('Remove this invoice'));
+      await t.pumpAndSettle();
+      expect(find.text('Invoice 778814 (2 of 2)'), findsOneWidget);
+      await t.tap(find.text('Remove this invoice'));
+      await t.pumpAndSettle();
+      expect(_Save.sent, isEmpty);
+      await tapButton(t, 'Confirm Gate Entry');
+      expect(sent(), [('778813', 'FREE1')]);
+    });
+
+    testWidgets('sent for approval with all invoices; removing the blocked one makes it a normal save again', (t) async {
+      await open(t, _guard);
+      await fillRest(t);
+      await invoice(t, 0, '778812', 'FREE1');
+      await invoice(t, 1, '778813', 'K026675');
+      await tapButton(t, 'Send for approval');
+      expect(find.text('Confirm Gate Entry'), findsNothing);
+      await tapButton(t, 'Send for approval');
+      expect(sent(), [('778812', 'FREE1'), ('778813', 'K026675')]);
+      expect(_Save.sent.single['request_approval'], true);
+
+      _Save.sent.clear();
+      await t.tap(find.byTooltip('Remove challan').last);
+      await t.pumpAndSettle();
+      await tapButton(t, 'Confirm Gate Entry');
+      expect(sent(), [('778812', 'FREE1')]);
+      expect(_Save.sent.single['request_approval'], false);
+    });
   });
 }

@@ -729,26 +729,46 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
 
   bool _blockedDialogOpen = false;
 
-  /// True: goes to the admin. False: the material has to be changed.
-  Future<bool> _askBlocked(_ChallanFieldState f) async {
-    if (_blockedDialogOpen) return false;
+  /// Other invoices are on this entry, so it can go on without this one.
+  bool _hasOtherInvoices(_ChallanFieldState f) =>
+      _challanFields.any((o) => !identical(o, f) && _isInvoiceRowTouched(o));
+
+  /// Asks what to do about the blocked material of [f], and does it.
+  Future<BlockedChoice> _askBlocked(_ChallanFieldState f) async {
+    if (_blockedDialogOpen) return BlockedChoice.change;
     _blockedDialogOpen = true;
     FocusManager.instance.primaryFocus?.unfocus();
-    final send = await askApprovalForBlocked(context, code: f.materialCode, description: f.blockedDescription);
+    final no = f.controller.text.trim();
+    final place = '${_challanFields.indexOf(f) + 1} of ${_challanFields.length}';
+    final choice = await askAboutBlocked(
+      context,
+      code: f.materialCode,
+      description: f.blockedDescription,
+      invoice: !_hasOtherInvoices(f) ? null : (no.isEmpty ? 'Invoice $place' : 'Invoice $no ($place)'),
+    );
     _blockedDialogOpen = false;
-    if (!mounted || !_challanFields.contains(f)) return false;
-    setState(() => f.approvalAsked = send);
-    if (!send) {
-      f.partFocusNode.requestFocus();
-      f.partNumberController.selection =
-          TextSelection(baseOffset: 0, extentOffset: f.partNumberController.text.length);
+    if (!mounted || !_challanFields.contains(f)) return BlockedChoice.change;
+    switch (choice) {
+      case BlockedChoice.removeInvoice:
+        _removeChallanField(_challanFields.indexOf(f));
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(no.isEmpty ? 'Invoice removed.' : 'Invoice $no removed.')));
+      case BlockedChoice.approval:
+        setState(() => f.approvalAsked = true);
+      case BlockedChoice.change:
+        setState(() => f.approvalAsked = false);
+        f.partFocusNode.requestFocus();
+        f.partNumberController.selection =
+            TextSelection(baseOffset: 0, extentOffset: f.partNumberController.text.length);
     }
-    return send;
+    return choice;
   }
 
   bool _clearingBlocked = false;
 
-  /// Before saving: every blocked material is changed or goes to the admin.
+  /// Before saving: every blocked material is changed, taken off with its
+  /// invoice, or goes to the admin. After taking one off the guard saves again,
+  /// having seen what is left.
   Future<bool> _blockedMaterialsCleared() async {
     if (!_stopsBlockedMaterials) return true;
     if (_clearingBlocked) return false;
@@ -761,10 +781,14 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
       }
       await _checkMaterials(rows);
       if (!mounted) return false;
+      var removed = false;
       for (final f in rows) {
-        if (f.materialBlocked && !f.approvalAsked && !await _askBlocked(f)) return false;
+        if (!f.materialBlocked || f.approvalAsked) continue;
+        final choice = await _askBlocked(f);
+        if (!mounted || choice == BlockedChoice.change) return false;
+        if (choice == BlockedChoice.removeInvoice) removed = true;
       }
-      return mounted;
+      return !removed;
     } finally {
       _clearingBlocked = false;
     }
@@ -1438,7 +1462,11 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
       decoration: InputDecoration(
         labelText: required ? 'Material / Part Number *' : 'Material / Part Number (Optional)',
         prefixIcon: const Icon(Icons.category),
-        errorText: f.materialBlocked && !f.approvalAsked ? 'Blocked material. Enter another one.' : null,
+        errorText: !f.materialBlocked || f.approvalAsked
+            ? null
+            : _hasOtherInvoices(f)
+                ? 'Blocked material. Enter another one or remove this invoice.'
+                : 'Blocked material. Enter another one.',
         errorMaxLines: 2,
         helperText: hint.text,
         helperMaxLines: 2,
@@ -1936,7 +1964,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                         size: 20,
                       ),
                     ),
-                  if (i > 0)
+                  if (i > 0 || (!isEdit && _challanFields.length > 1))
                     IconButton(
                       tooltip: 'Remove challan',
                       onPressed: () => _removeChallanField(i),
@@ -2074,6 +2102,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
           const SizedBox(height: 12),
           _buildDesktopOrMobileRow(
             DropdownButtonFormField<String>(
+              // Its own per invoice: removing one must not leave its unit on the next.
+              key: ValueKey('uom-${identityHashCode(_challanFields[i])}'),
               initialValue: const [
                 'EA',
                 'NOS',

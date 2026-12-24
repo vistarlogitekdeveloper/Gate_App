@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/auth/permissions.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/ribbon.dart';
 import '../../../core/ui/widgets/section_header.dart';
 import '../../../core/ui/widgets/skeleton_loader.dart';
 import '../../../core/ui/widgets/vistar_card.dart';
+import '../../approvals/data/approvals_repository.dart';
 import '../data/gate_entry_repository_impl.dart';
 import '../domain/models/count_sheet.dart';
 import '../domain/models/gate_entry.dart';
@@ -57,6 +60,10 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
   int _requestSeq = 0;
   // Stock & dispatch (when the organisation has it on): per count sheet.
   Map<String, StockTotals> _stock = const {};
+  // Entries the admin has not approved yet. Their number is taken and may be
+  // on paper, but they are no gate entries, so the list itself has no such sheet.
+  List<HeldEntry> _waiting = const [];
+  int _waitingMore = 0;
 
   @override
   void initState() {
@@ -77,6 +84,7 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
       _loading = true;
       _error = null;
     });
+    _loadWaiting(seq);
     final response = await ref
         .read(gateEntryRepositoryProvider)
         .getCountSheets(search: _search, page: _page, limit: _pageSize);
@@ -92,6 +100,26 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
             ? response.message
             : 'Could not load count sheets.';
       }
+    });
+  }
+
+  /// The waiting entries for this search, on the first page; quietly none when
+  /// approvals are off or the call fails (the list works as before).
+  Future<void> _loadWaiting(int seq) async {
+    var waiting = const <HeldEntry>[];
+    var more = 0;
+    if (_page == 1 && ref.read(approvalStatusProvider).enabled) {
+      try {
+        final r = await ref.read(approvalsRepositoryProvider).list(status: 'pending', q: _search ?? '');
+        // Without a number of its own it adds to a sheet that is listed below.
+        waiting = r.entries.where((e) => e.countSheetNo != null).toList();
+        more = r.total - r.entries.length;
+      } catch (_) {}
+    }
+    if (!mounted || seq != _requestSeq) return;
+    setState(() {
+      _waiting = waiting;
+      _waitingMore = more;
     });
   }
 
@@ -130,6 +158,22 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
         _loadStock(_requestSeq, _result!.sheets.map((s) => s.countSheetNo).toList());
       }
     });
+    // Approvals known to be on (it may arrive after the list), or one more or
+    // less waiting: an approved one moves to the list below.
+    ref.listen<ApprovalStatus>(approvalStatusProvider, (prev, next) {
+      if (!next.enabled) return;
+      if (prev?.enabled != true) {
+        _loadWaiting(_requestSeq);
+      } else if (prev?.pending != next.pending) {
+        _load();
+      }
+    });
+    final toApprovals = ref.watch(permissionsProvider).canAny(const ['gate_entry.create', 'gate_entry.release_blocked'])
+        ? () {
+            ref.read(approvalsTabProvider.notifier).state = 'pending';
+            context.go('/app/approvals');
+          }
+        : null;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -162,7 +206,8 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
               text: result == null
                   ? 'One count sheet per vehicle, with all of its invoices.'
                   : '${result.total} count sheet${result.total == 1 ? '' : 's'}'
-                      ' — one per vehicle, with all of its invoices.',
+                      ' — one per vehicle, with all of its invoices.'
+                      '${_waiting.isEmpty ? '' : ' ${_waiting.length + _waitingMore} waiting for approval.'}',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -188,6 +233,17 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_waiting.isNotEmpty) ...[
+              CardColumns(children: [
+                for (final e in _waiting) _WaitingCard(entry: e, onTap: toApprovals),
+              ]),
+              if (_waitingMore > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text('$_waitingMore more waiting for approval, see Approvals.',
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
+            ],
             if (_loading && result == null)
               ...List.generate(
                 4,
@@ -204,6 +260,8 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
                 action: TextButton(
                     onPressed: _load, child: const Text('Try again')),
               )
+            else if (sheets.isEmpty && _waiting.isNotEmpty)
+              const SizedBox.shrink()
             else if (sheets.isEmpty)
               _MessageCard(
                 icon: Icons.fact_check_outlined,
@@ -265,6 +323,65 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A count sheet number whose entry waits for the admin's approval.
+class _WaitingCard extends StatelessWidget {
+  const _WaitingCard({required this.entry, this.onTap});
+
+  final HeldEntry entry;
+
+  /// To Approvals; null when this person has no such page.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final n = entry.invoices.length;
+    final materials = {for (final b in entry.blocked) b.materialCode ?? ''}.where((c) => c.isNotEmpty).join(', ');
+    return VistarCard(
+      onTap: onTap,
+      glowOnHover: onTap != null,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(Icons.hourglass_top_outlined, color: Colors.orange.shade800, size: 20),
+              Text('Count Sheet ${entry.countSheetNo}',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              _Chip(label: 'Waiting for approval', color: Colors.orange.shade800),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              _Fact(icon: Icons.receipt_long_outlined, text: '$n invoice${n == 1 ? '' : 's'}'),
+              if (entry.vehicleNo != null) _Fact(icon: Icons.local_shipping_outlined, text: entry.vehicleNo!),
+              if (entry.vendorName != null) _Fact(icon: Icons.store_outlined, text: entry.vendorName!),
+              _Fact(
+                  icon: Icons.login_outlined,
+                  text: '${entry.inward ? 'Gate In' : 'Gate Out'} · ${_fmt(entry.gateTime ?? entry.submittedAt)}'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text('Blocked material: $materials',
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(
+            '${entry.submittedBy == null ? '' : 'By ${entry.submittedBy}. '}Not saved until the admin approves.',
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }
