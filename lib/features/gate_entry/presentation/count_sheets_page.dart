@@ -60,8 +60,8 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
   int _requestSeq = 0;
   // Stock & dispatch (when the organisation has it on): per count sheet.
   Map<String, StockTotals> _stock = const {};
-  // Entries the admin has not approved yet. Their number is taken and may be
-  // on paper, but they are no gate entries, so the list itself has no such sheet.
+  // Entries the admin has not approved yet: they get their number then, so the
+  // list itself has no such sheet.
   List<HeldEntry> _waiting = const [];
   int _waitingMore = 0;
 
@@ -111,8 +111,8 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
     if (_page == 1 && ref.read(approvalStatusProvider).enabled) {
       try {
         final r = await ref.read(approvalsRepositoryProvider).list(status: 'pending', q: _search ?? '');
-        // Without a number of its own it adds to a sheet that is listed below.
-        waiting = r.entries.where((e) => e.countSheetNo != null).toList();
+        // One that adds to a saved sheet makes no sheet of its own.
+        waiting = r.entries.where((e) => e.addToCountSheet == null).toList();
         more = r.total - r.entries.length;
       } catch (_) {}
     }
@@ -328,7 +328,8 @@ class _CountSheetsPageState extends ConsumerState<CountSheetsPage> {
   }
 }
 
-/// A count sheet number whose entry waits for the admin's approval.
+/// A vehicle whose entry waits for the admin's approval: its count sheet gets
+/// its number then (one held by an older server has it already).
 class _WaitingCard extends StatelessWidget {
   const _WaitingCard({required this.entry, this.onTap});
 
@@ -355,7 +356,7 @@ class _WaitingCard extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Icon(Icons.hourglass_top_outlined, color: Colors.orange.shade800, size: 20),
-              Text('Count Sheet ${entry.countSheetNo}',
+              Text(entry.countSheetNo == null ? entry.title : 'Count Sheet ${entry.countSheetNo}',
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               _Chip(label: 'Waiting for approval', color: Colors.orange.shade800),
             ],
@@ -366,7 +367,7 @@ class _WaitingCard extends StatelessWidget {
             runSpacing: 4,
             children: [
               _Fact(icon: Icons.receipt_long_outlined, text: '$n invoice${n == 1 ? '' : 's'}'),
-              if (entry.vehicleNo != null) _Fact(icon: Icons.local_shipping_outlined, text: entry.vehicleNo!),
+              if (entry.countSheetNo != null && entry.vehicleNo != null) _Fact(icon: Icons.local_shipping_outlined, text: entry.vehicleNo!),
               if (entry.vendorName != null) _Fact(icon: Icons.store_outlined, text: entry.vendorName!),
               _Fact(
                   icon: Icons.login_outlined,
@@ -374,11 +375,14 @@ class _WaitingCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
+          Text('Invoices: ${entry.invoices.map((i) => i.challanNo).join(', ')}',
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 4),
           Text('Blocked material: $materials',
               maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
           const SizedBox(height: 4),
           Text(
-            '${entry.submittedBy == null ? '' : 'By ${entry.submittedBy}. '}Not saved until the admin approves.',
+            '${entry.submittedBy == null ? '' : 'By ${entry.submittedBy}. '}${entry.countSheetNo == null ? 'Gets its count sheet number when the admin approves.' : 'Not saved until the admin approves.'}',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ],

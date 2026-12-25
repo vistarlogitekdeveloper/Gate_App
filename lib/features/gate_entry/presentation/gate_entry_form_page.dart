@@ -526,6 +526,11 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         : appending
             ? widget.appendTo!.countSheetNo
             : _countSheet?.countSheetNo;
+    // Going to the admin: the number shown so far is not this vehicle's.
+    final onApproval = !isEdit &&
+        !appending &&
+        _asksApproval &&
+        ref.watch(approvalStatusProvider.select((s) => s.numberOnApproval));
     if (isEdit && (number == null || number.isEmpty)) {
       return const SizedBox.shrink();
     }
@@ -555,7 +560,12 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                if (number != null && number.isNotEmpty)
+                if (onApproval)
+                  Text(
+                    'Given when the admin approves',
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: accent),
+                  )
+                else if (number != null && number.isNotEmpty)
                   SelectableText(
                     number,
                     style: theme.textTheme.headlineSmall?.copyWith(
@@ -581,7 +591,11 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
                   ),
                 if (!isEdit)
                   Text(
-                    appending
+                    onApproval
+                        ? (number == null
+                            ? 'This vehicle has no count sheet number yet.'
+                            : 'Do not use $number for this vehicle.')
+                        : appending
                         ? 'Adding invoices to this vehicle\'s count sheet.'
                         : 'All invoices of this vehicle are saved on this count sheet.',
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -1892,7 +1906,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         Navigator.of(context).pop();
       } on EntryHeldForApproval catch (held) {
         if (!mounted) return;
-        await showHeldDialog(context, held);
+        await showHeldDialog(context, held, formNumber: _countSheet?.countSheetNo);
         if (mounted) Navigator.of(context).pop();
       } catch (e) {
         if (!mounted) return;

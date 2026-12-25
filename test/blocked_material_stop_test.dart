@@ -169,6 +169,26 @@ void main() {
     expect(_Save.sent.single['request_approval'], true);
   });
 
+  testWidgets('sent for approval, the number on the form is not this vehicle\'s', (t) async {
+    await open(t, const ApprovalStatus(enabled: true, known: true, numberOnApproval: true));
+    expect(find.text('00012'), findsOneWidget);
+    await material(t, 'K026675');
+    await tapButton(t, 'Send for approval');
+    expect(find.text('00012'), findsNothing);
+    expect(find.text('Given when the admin approves'), findsOneWidget);
+    expect(find.text('Do not use 00012 for this vehicle.'), findsOneWidget);
+    await material(t, 'FREE1');
+    expect(find.text('00012'), findsOneWidget);
+    expect(find.text('Given when the admin approves'), findsNothing);
+  });
+
+  testWidgets('an older server keeps the number on the form', (t) async {
+    await open(t, _guard);
+    await material(t, 'K026675');
+    await tapButton(t, 'Send for approval');
+    expect(find.text('00012'), findsOneWidget);
+  });
+
   testWidgets('another material after choosing approval starts over', (t) async {
     await open(t, _guard);
     await material(t, 'K026675');
