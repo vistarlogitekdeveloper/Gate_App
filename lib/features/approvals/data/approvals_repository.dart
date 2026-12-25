@@ -83,7 +83,13 @@ class HeldEntry {
   final DateTime? decidedAt;
   final String? decisionRemark;
   final List<String> gateEntryNos;
+
+  /// Given on approval. Only entries held by an older server have one while
+  /// they wait, and those keep it.
   final String? countSheetNo;
+
+  /// The saved count sheet this adds an invoice to, if it does.
+  final String? addToCountSheet;
 
   const HeldEntry({
     required this.id,
@@ -105,6 +111,7 @@ class HeldEntry {
     this.decisionRemark,
     this.gateEntryNos = const [],
     this.countSheetNo,
+    this.addToCountSheet,
   });
 
   bool get isPending => status == 'pending';
@@ -134,6 +141,7 @@ class HeldEntry {
         decisionRemark: _text(j['decisionRemark']),
         gateEntryNos: _strings(j['gateEntryNos']),
         countSheetNo: _text(j['countSheetNo']),
+        addToCountSheet: _text(j['addToCountSheet']),
       );
 }
 
@@ -144,6 +152,10 @@ class ApprovalStatus {
 
   /// Every invoice of a new gate entry needs its material number.
   final bool materialRequired;
+
+  /// An entry sent for approval gets its count sheet number when approved, not
+  /// the one shown on the form.
+  final bool numberOnApproval;
   final bool canDecide;
   final int pending;
 
@@ -156,6 +168,7 @@ class ApprovalStatus {
   const ApprovalStatus(
       {this.enabled = false,
       this.materialRequired = false,
+      this.numberOnApproval = false,
       this.canDecide = false,
       this.pending = 0,
       this.decisions = const [],
@@ -165,6 +178,7 @@ class ApprovalStatus {
   factory ApprovalStatus.fromJson(Map<String, dynamic> j) => ApprovalStatus(
         enabled: j['enabled'] == true,
         materialRequired: j['materialRequired'] == true,
+        numberOnApproval: j['numberOnApproval'] == true,
         canDecide: j['canDecide'] == true,
         pending: j['pending'] is int ? j['pending'] as int : 0,
         decisions: _maps(j['decisions']).map(HeldEntry.fromJson).toList(),
@@ -201,7 +215,8 @@ class EntryHeldForApproval implements Exception {
   /// The invoice photo did not reach the server.
   final bool photoFailed;
 
-  /// The number on the form (or its replacement); the entry keeps it.
+  /// Null: it gets its number when approved. An older server kept the number
+  /// on the form (or its replacement).
   final String? countSheetNo;
   const EntryHeldForApproval(this.heldEntryId, this.materials, {this.photoFailed = false, this.countSheetNo});
 

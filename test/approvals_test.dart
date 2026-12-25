@@ -84,6 +84,17 @@ Widget _app(_Repo repo, Widget home) => ProviderScope(
     );
 
 void main() {
+  testWidgets('a waiting entry says when it gets its number, or which sheet it joins', (t) async {
+    Future<void> show(Map<String, dynamic> change) => t.pumpWidget(MaterialApp(
+        home: Scaffold(body: HeldEntryCard(entry: HeldEntry.fromJson({...heldJson(), 'countSheetNo': null, ...change}), onPhoto: (_) {}))));
+    await show({});
+    expect(find.text('Gets its count sheet number when approved'), findsOneWidget);
+    await show({'addToCountSheet': '00007'});
+    expect(find.text('Adds to Count Sheet 00007'), findsOneWidget);
+    await show({'status': 'rejected'});
+    expect(find.textContaining('ount sheet number'), findsNothing);
+  });
+
   test('a save tells the server this app understands a held entry', () {
     const r = CreateGateEntryRequest(gateMovement: 'in', vendorCode: 'V', vendorName: 'A', invoiceEntries: []);
     expect(r.toJson()['acceptsHold'], true);
@@ -217,6 +228,29 @@ void main() {
     expect(find.text('Sent to the admin for approval'), findsOneWidget);
     expect(find.text('Blocked material: K026675'), findsOneWidget);
     expect(find.text('Count Sheet No. 00012'), findsOneWidget);
+    expect(find.textContaining('No count sheet number yet'), findsNothing);
+  });
+
+  testWidgets('without a number the guard is told not to use the one on the form', (t) async {
+    Future<void> open({String? formNumber}) async {
+      await t.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (c) => TextButton(
+            onPressed: () => showHeldDialog(c, const EntryHeldForApproval('h1', ['K026675'], photoFailed: true), formNumber: formNumber),
+            child: const Text('go'),
+          ),
+        ),
+      ));
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+    }
+
+    await open(); // added to a saved count sheet: the form showed none of its own
+    expect(find.textContaining('No count sheet number yet'), findsNothing);
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    await open(formNumber: '00012');
+    expect(find.text('No count sheet number yet. Do not use 00012 for this vehicle: the next vehicle gets it.'), findsOneWidget);
     expect(find.textContaining('photo could not be uploaded'), findsOneWidget);
   });
 }

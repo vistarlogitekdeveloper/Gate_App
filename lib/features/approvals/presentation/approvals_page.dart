@@ -296,7 +296,13 @@ class _HeldEntryCardState extends State<HeldEntryCard> {
         ),
         // Approved: shown with the gate entry numbers below.
         if (e.countSheetNo != null && !e.isApproved)
-          Text('Count Sheet ${e.countSheetNo}${e.isPending ? '' : ' (not used)'}', style: muted),
+          Text('Count Sheet ${e.countSheetNo}${e.isPending ? '' : ' (not used)'}', style: muted)
+        else if (e.isPending)
+          Text(
+              e.addToCountSheet != null
+                  ? 'Adds to Count Sheet ${e.addToCountSheet}'
+                  : 'Gets its count sheet number when approved',
+              style: muted),
         Text(by('Entered', e.submittedBy, e.submittedAt), style: muted),
         const SizedBox(height: 12),
         for (final b in e.blocked) _line(theme, b),

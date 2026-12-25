@@ -37,7 +37,8 @@ class _Approvals implements ApprovalsRepository {
   final asked = <String>[];
   bool down = false;
   int more = 0;
-  List<String?> numbers = ['14898', null];
+  // (number, adds to): held by an older server, on a saved sheet, and today's.
+  List<(String?, String?)> waiting = [('14898', null), (null, '14800')];
   @override
   Future<({List<HeldEntry> entries, int total, Map<String, int> counts})> list(
       {required String status, String q = '', int page = 1}) async {
@@ -45,18 +46,19 @@ class _Approvals implements ApprovalsRepository {
     if (down) throw Exception('offline');
     return (
       entries: [
-        for (final no in numbers)
+        for (final (no, addTo) in waiting)
           HeldEntry(
-            id: 'h$no',
+            id: 'h$no$addTo',
             status: 'pending',
             vehicleNo: 'MH14KA4972',
             invoices: const [HeldInvoice(challanNo: '1382'), HeldInvoice(challanNo: '1383')],
             blocked: const [HeldLine(materialCode: 'K115645N49'), HeldLine(materialCode: 'K115645N49')],
             submittedBy: 'Gate Security User',
             countSheetNo: no,
+            addToCountSheet: addTo,
           ),
       ],
-      total: numbers.length + more,
+      total: waiting.length + more,
       counts: const <String, int>{},
     );
   }
@@ -105,7 +107,7 @@ void main() {
   testWidgets('a number that waits for the admin is listed above the saved ones', (t) async {
     await open(t);
     expect(find.text('Count Sheet 14898'), findsOneWidget);
-    expect(find.text('Waiting for approval'), findsOneWidget); // the one without a number is not a sheet
+    expect(find.text('Waiting for approval'), findsOneWidget); // the one adding to a saved sheet makes none
     expect(find.text('2 invoices'), findsOneWidget);
     expect(find.text('Blocked material: K115645N49'), findsOneWidget);
     expect(find.text('By Gate Security User. Not saved until the admin approves.'), findsOneWidget);
@@ -113,6 +115,15 @@ void main() {
     expect(t.getTopLeft(find.text('Count Sheet 14898')).dy, lessThan(t.getTopLeft(find.text('Count Sheet 14891')).dy));
     // Not a saved sheet: nothing to print or gate out.
     expect(find.byTooltip('Print count sheet'), findsOneWidget);
+  });
+
+  testWidgets('without a number yet it goes by its vehicle and invoices', (t) async {
+    approvals.waiting = [(null, null)];
+    await open(t);
+    expect(find.text('MH14KA4972'), findsOneWidget); // the title, not repeated below it
+    expect(find.text('Invoices: 1382, 1383'), findsOneWidget);
+    expect(find.text('By Gate Security User. Gets its count sheet number when the admin approves.'), findsOneWidget);
+    expect(find.textContaining('null'), findsNothing);
   });
 
   testWidgets('searched by its number, and no "nothing matches" when only it does', (t) async {
@@ -153,7 +164,7 @@ void main() {
   testWidgets('once decided, the page is loaded again', (t) async {
     await open(t);
     final before = gate.calls;
-    approvals.numbers = [];
+    approvals.waiting = [];
     status.now(const ApprovalStatus(enabled: true, known: true));
     await t.pumpAndSettle();
     expect(gate.calls, before + 1);
