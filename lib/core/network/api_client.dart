@@ -232,7 +232,8 @@ class ApiClient {
           error.response?.data is Map<String, dynamic>) {
         try {
           return ApiResponse.fromJson(
-              error.response!.data as Map<String, dynamic>, null);
+              error.response!.data as Map<String, dynamic>, null,
+              statusCode: error.response!.statusCode);
         } catch (_) {}
       }
       return ApiResponse<T>(
@@ -241,6 +242,7 @@ class ApiClient {
         error: ApiError(
             message: error.message ?? 'Unknown error',
             details: error.type.toString()),
+        statusCode: error.response?.statusCode,
       );
     }
     return ApiResponse<T>(

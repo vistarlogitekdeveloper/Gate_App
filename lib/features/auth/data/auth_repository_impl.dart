@@ -155,6 +155,7 @@ class AuthRepositoryImpl implements AuthRepository {
       success: false,
       message: response.message,
       error: response.error,
+      statusCode: response.statusCode,
     );
   }
 

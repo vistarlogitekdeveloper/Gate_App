@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/auth/session_check.dart';
 import 'core/routing/app_router.dart';
 import 'core/ui/theme.dart';
 import 'core/ui/theme_controller.dart';
@@ -28,7 +29,7 @@ class App extends ConsumerWidget {
         return MediaQuery.withClampedTextScaling(
           minScaleFactor: 0.9,
           maxScaleFactor: 1.2,
-          child: child ?? const SizedBox.shrink(),
+          child: SessionCheck(child: child ?? const SizedBox.shrink()),
         );
       },
     );

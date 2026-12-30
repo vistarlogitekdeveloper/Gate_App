@@ -4,17 +4,22 @@ class ApiResponse<T> {
   final T? data;
   final ApiError? error;
 
+  /// The HTTP status of a failed call; null when no answer came.
+  final int? statusCode;
+
   ApiResponse({
     required this.success,
     required this.message,
     this.data,
     this.error,
+    this.statusCode,
   });
 
   factory ApiResponse.fromJson(
     Map<String, dynamic> json,
-    T Function(dynamic)? fromJsonT,
-  ) {
+    T Function(dynamic)? fromJsonT, {
+    int? statusCode,
+  }) {
     return ApiResponse<T>(
       success: json['success'] as bool? ?? false,
       message: json['message'] as String? ?? '',
@@ -24,6 +29,7 @@ class ApiResponse<T> {
       error: json['error'] != null
           ? ApiError.fromJson(json['error'] as Map<String, dynamic>)
           : null,
+      statusCode: statusCode,
     );
   }
 }

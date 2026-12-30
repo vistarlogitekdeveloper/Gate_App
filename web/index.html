@@ -155,37 +155,14 @@
       // Exposed for flutter_native_splash compatibility.
       window.removeSplashFromWeb = hideVistarSplash;
 
-      // Hide once Flutter mounts its scene host or glass pane.
-      function isFlutterNode(n) {
-        if (!n || n.nodeType !== 1) return false;
-        var tag = (n.tagName || "").toLowerCase();
-        if (tag === "flt-glass-pane" || tag === "flt-scene-host" ||
-            tag === "flutter-view" || tag === "flt-semantics-host") {
-          return true;
-        }
-        return !!(n.querySelector && n.querySelector(
-          "flt-glass-pane, flt-scene-host, flutter-view, flt-semantics-host"
-        ));
-      }
-      var observer = new MutationObserver(function (mutations) {
-        for (var i = 0; i < mutations.length; i++) {
-          var added = mutations[i].addedNodes;
-          for (var j = 0; j < added.length; j++) {
-            if (isFlutterNode(added[j])) {
-              hideVistarSplash();
-              observer.disconnect();
-              return;
-            }
-          }
-        }
-      });
-      observer.observe(document.documentElement, {
-        childList: true,
-        subtree: true
-      });
+      // Flutter's first frame: before it there is only an empty page.
+      window.addEventListener("flutter-first-frame", hideVistarSplash);
 
-      // Safety net: never leave the splash up longer than 8 seconds.
-      setTimeout(hideVistarSplash, 8000);
+      // Never hidden on a timer, which left a blank page on weak mobile data.
+      setTimeout(function () {
+        var label = document.querySelector("#vistar-splash .label");
+        if (label) label.textContent = "SLOW CONNECTION · STILL LOADING";
+      }, 15000);
     })();
   </script>
 
