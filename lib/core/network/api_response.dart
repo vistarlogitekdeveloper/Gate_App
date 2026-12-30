@@ -4,7 +4,8 @@ class ApiResponse<T> {
   final T? data;
   final ApiError? error;
 
-  /// The HTTP status of a failed call; null when no answer came.
+  /// The HTTP status of a call the API answered with an error; null when no
+  /// answer came, or one that is not the API's (a proxy's page).
   final int? statusCode;
 
   ApiResponse({

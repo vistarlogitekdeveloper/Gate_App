@@ -14,7 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Answers GET /auth/me with the steps of [script], the last one for ever: an
 /// int is that HTTP status, 'drop' a dropped connection, 'page' the sign-in
-/// page of a Wi-Fi network instead of an answer, 'wait' no answer at all.
+/// page of a Wi-Fi network instead of an answer, 'proxy' a company proxy that
+/// blocks the address, 'wait' no answer at all.
 class _Server implements HttpClientAdapter {
   _Server(this.script);
   List<Object> script;
@@ -29,8 +30,8 @@ class _Server implements HttpClientAdapter {
       throw DioException.connectionError(requestOptions: options, reason: 'XMLHttpRequest onError');
     }
     if (step == 'wait') return Completer<ResponseBody>().future;
-    if (step == 'page') {
-      return ResponseBody.fromString('<html>Welcome to Plant Wi-Fi</html>', 200, headers: {
+    if (step == 'page' || step == 'proxy') {
+      return ResponseBody.fromString('<html>Welcome to Plant Wi-Fi</html>', step == 'page' ? 200 : 403, headers: {
         Headers.contentTypeHeader: ['text/html'],
       });
     }
@@ -97,7 +98,7 @@ SessionState _session(ProviderContainer c) => c.read(sessionControllerProvider);
 Future<String?> _saved() async => (await SharedPreferences.getInstance()).getString('auth_token');
 
 void main() {
-  for (final down in ['drop', 500, 503, 'page']) {
+  for (final down in ['drop', 500, 503, 'page', 'proxy']) {
     testWidgets('no answer at start ($down): the session is kept, and it says so', (t) async {
       final c = await _open(t, _Server([down]));
       await _tries(t);

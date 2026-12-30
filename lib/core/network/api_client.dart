@@ -242,7 +242,6 @@ class ApiClient {
         error: ApiError(
             message: error.message ?? 'Unknown error',
             details: error.type.toString()),
-        statusCode: error.response?.statusCode,
       );
     }
     return ApiResponse<T>(
