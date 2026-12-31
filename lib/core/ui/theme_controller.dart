@@ -9,9 +9,13 @@ final themeControllerProvider =
     NotifierProvider<ThemeController, ThemeMode>(ThemeController.new);
 
 class ThemeController extends Notifier<ThemeMode> {
+  /// Done once the saved choice is in use (core/startup/start_up.dart).
+  Future<void> get restored => _restored;
+  Future<void> _restored = Future.value();
+
   @override
   ThemeMode build() {
-    _restore();
+    _restored = _restore();
     return ThemeMode.system;
   }
 
