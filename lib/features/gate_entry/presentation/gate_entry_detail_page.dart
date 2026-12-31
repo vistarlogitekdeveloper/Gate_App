@@ -23,7 +23,6 @@ import '../data/gate_entry_repository_impl.dart';
 import '../../warehouse/data/warehouse_repository_impl.dart';
 import '../../warehouse/domain/models/warehouse_gate_entry.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
-import '../../warehouse/presentation/warehouse_grn_create_page.dart';
 import 'count_sheet_gate_out.dart';
 import '../../../core/ui/formatters.dart';
 
@@ -1364,9 +1363,7 @@ class _WarehouseGateEntryDetailViewState
         data: (entry) {
           _syncControllers(entry);
           final isVerified = entry.isVerified || _verifiedLocally;
-          final canVerify = !isManager && entry.canEdit && !isVerified;
-          final canCreateGrn =
-              !isManager && entry.grnStatus.toLowerCase() != 'completed' && isVerified;
+          final canVerify = !isManager && !isVerified;
           final displayStatus = entry.isClosed
               ? 'Closed'
               : entry.isApproved
@@ -1490,10 +1487,6 @@ class _WarehouseGateEntryDetailViewState
               ),
               const SizedBox(height: 12),
               isMob ? _buildItemList(entry) : _buildItemTable(context, entry),
-              if (!isManager) ...[
-                const SizedBox(height: 24),
-                _buildCreateGrnSection(context, entry, canCreateGrn),
-              ],
               const SizedBox(height: 24),
               Text(
                 'View Attachments',
@@ -1536,15 +1529,6 @@ class _WarehouseGateEntryDetailViewState
     required bool canVerify,
     required bool isSaving,
   }) {
-    if (!entry.canEdit) {
-      return Text(
-        'Verification is locked because GRN is already created.',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-      );
-    }
-
     return Wrap(
       spacing: 12,
       runSpacing: 12,
@@ -1580,54 +1564,6 @@ class _WarehouseGateEntryDetailViewState
             onPressed: isSaving ? null : () => _cancelEditing(entry),
             child: const Text('Cancel'),
           ),
-      ],
-    );
-  }
-
-
-  Widget _buildCreateGrnSection(
-    BuildContext context,
-    WarehouseGateEntryDetail entry,
-    bool canCreateGrn,
-  ) {
-    if (entry.grnStatus.toLowerCase() == 'completed') {
-      return Text(
-        'GRN already created for this entry.',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FilledButton.icon(
-          onPressed: canCreateGrn
-              ? () async {
-                  final success = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => WarehouseGrnCreatePage(entry: entry),
-                    ),
-                  );
-                  if (success == true && context.mounted) {
-                    ref.invalidate(reconciliationCountsProvider);
-                    Navigator.of(context).pop();
-                  }
-                }
-              : null,
-          icon: const Icon(Icons.note_add),
-          label: const Text('Create GRN'),
-        ),
-        if (!canCreateGrn) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Please verify before creating GRN',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ],
       ],
     );
   }

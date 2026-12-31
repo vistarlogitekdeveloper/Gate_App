@@ -24,7 +24,6 @@ void clearOrgScopedState(Ref ref) {
   ref.invalidate(reconciliationDashboardProvider);
   ref.invalidate(managerDashboardProvider);
   ref.invalidate(warehouseReconciliationActionControllerProvider);
-  ref.invalidate(warehouseGrnControllerProvider);
 }
 
 void scheduleOrgScopedStateClear(Ref ref) {

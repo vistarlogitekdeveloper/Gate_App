@@ -193,7 +193,6 @@ abstract final class Telemetry {
     ('POST', RegExp(r'^/gate-entries/:(id|ref)/approve$'), 'gate_entry_approved'),
     ('POST', RegExp(r'^/gate-entries/:(id|ref)/close$'), 'gate_entry_closed'),
     ('POST', RegExp(r'^/gate-entries/:(id|ref)/grn-exempt$'), 'grn_exemption_changed'),
-    ('POST', RegExp(r'^/grn$'), 'grn_created'),
     ('POST', RegExp(r'^/reconciliations/:(id|ref)/approve$'), 'reconciliation_approved'),
     ('POST', RegExp(r'^/reconciliations/:(id|ref)/close$'), 'reconciliation_closed'),
     ('POST', RegExp(r'^/reconciliation/exceptions/:(id|ref)/resolve$'), 'reco_exception_resolved'),

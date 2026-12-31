@@ -7,7 +7,6 @@ import '../../../../core/network/dio_provider.dart';
 import '../../../dashboard/domain/entities/manager_dashboard.dart';
 import '../../data/warehouse_repository_impl.dart';
 import '../../domain/models/warehouse_gate_entry.dart';
-import '../../domain/models/warehouse_grn.dart';
 import '../../domain/models/warehouse_reconciliation.dart';
 import '../../domain/models/reconciliation_dashboard.dart';
 import '../../domain/warehouse_repository.dart';
@@ -181,29 +180,4 @@ final warehouseReconciliationActionControllerProvider = StateNotifierProvider
 final warehouseManagerUserIdProvider = Provider.autoDispose<String?>((ref) {
   final session = ref.watch(sessionControllerProvider);
   return session is Authenticated ? session.userId : null;
-});
-
-class WarehouseGrnController extends StateNotifier<AsyncValue<void>> {
-  WarehouseGrnController(this._repo) : super(const AsyncData(null));
-
-  final WarehouseRepository _repo;
-
-  Future<bool> submitGrn(WarehouseGrnRequest request) async {
-    state = const AsyncLoading();
-    try {
-      await _repo.createGrn(request);
-      state = const AsyncData(null);
-      return true;
-    } catch (e, st) {
-      state = AsyncError(e, st);
-      return false;
-    }
-  }
-}
-
-final warehouseGrnControllerProvider =
-    StateNotifierProvider.autoDispose<WarehouseGrnController, AsyncValue<void>>(
-        (ref) {
-  final repo = ref.read(warehouseRepositoryProvider);
-  return WarehouseGrnController(repo);
 });

@@ -32,7 +32,7 @@ class _Api implements ApiClient {
     if (path.startsWith('/gate-entries/')) {
       return {
         'success': true,
-        'data': {'id': path.split('/').last, 'gateEntryNo': 'GE-0', 'challanNo': '778812', 'vendorName': 'Acme Ltd', 'vehicleNo': 'MH12AB0000'},
+        'data': {'id': path.split('/').last, 'gateEntryNo': 'GE-0', 'challanNo': '778812', 'vendorName': 'Acme Ltd', 'vehicleNo': 'MH12AB0000', 'poNumber': 'PO1'},
       };
     }
     final waiting = q['status'] == 'pending_grn';
@@ -166,6 +166,19 @@ void main() {
       await settle(t);
       expect(api.pages.last, {'view': 'page', 'page': 1, 'limit': 50, 'status': 'pending_grn', 'q': 'MH12'});
       expect(find.text('MH12-0'), findsOneWidget);
+    });
+
+    testWidgets('an entry can be verified; a GRN is not made here, it comes from SAP', (t) async {
+      await open(t, const GateEntryPage());
+      await tap(t, find.text('GE-0'));
+      expect(find.text('Gate Entry Details'), findsOneWidget);
+      expect(find.text('Material Details'), findsOneWidget);
+      expect(find.text('Create GRN'), findsNothing);
+      expect(find.textContaining('creating GRN'), findsNothing);
+      await tap(t, find.text('Verify'));
+      await tap(t, find.text('Save Verification'));
+      expect(api.sent.single.$1, '/gate-entries/g0/verify');
+      expect(find.text('This entry is already verified.'), findsOneWidget);
     });
 
     testWidgets('fits a phone', (t) async {
