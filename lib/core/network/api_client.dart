@@ -232,7 +232,8 @@ class ApiClient {
           error.response?.data is Map<String, dynamic>) {
         try {
           return ApiResponse.fromJson(
-              error.response!.data as Map<String, dynamic>, null);
+              error.response!.data as Map<String, dynamic>, null,
+              statusCode: error.response!.statusCode);
         } catch (_) {}
       }
       return ApiResponse<T>(

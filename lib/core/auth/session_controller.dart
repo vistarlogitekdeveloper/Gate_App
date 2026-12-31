@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'session_cleanup.dart';
@@ -19,55 +21,77 @@ class SessionController extends Notifier<SessionState> {
   bool _isClearingSession = false;
   bool get isClearingSession => _isClearingSession;
 
+  Timer? _checkAgain;
+  bool _checking = false;
+
   @override
   SessionState build() {
+    ref.onDispose(() => _checkAgain?.cancel());
     // Attempt to restore session on initialization
     _restoreSession();
-    return const SessionLoading();
+    return const SessionRestoring();
   }
 
   Future<void> _restoreSession() async {
     final token = await ref.read(tokenStorageProvider).getToken();
-    if (token != null) {
-      try {
-        final getCurrentUser = ref.read(getCurrentUserUseCaseProvider);
-        final response = await getCurrentUser.execute();
-
-        if (response.success && response.data != null) {
-          // Refuse to restore a session whose user has no organization. A
-          // legacy/unscoped JWT will pass /auth/me but any subsequent
-          // write would land in NULL-org limbo on the backend. Force a
-          // re-login instead so the user picks an org explicitly.
-          final orgIdRaw = response.data!.organizationId;
-          final orgId = orgIdRaw.trim();
-          if (orgId.isEmpty) {
-            await _clearSession();
-            return;
-          }
-          final parsedRole = UserRole.fromApi(response.data!.role) ?? UserRole.admin;
-          final organization = response.data!.organization ??
-              Organization(
-                id: orgId,
-                code: '',
-                name: '',
-                isActive: true,
-              );
-          // Before the state change, so the screen it leads to is already theirs.
-          _identify(response.data!, organization);
-          state = Authenticated(
-            user: response.data!,
-            organization: organization,
-            role: parsedRole,
-          );
-        } else {
-          await _clearSession();
-        }
-      } catch (e) {
-        await _clearSession();
-      }
-    } else {
+    if (token == null) {
       state = const Unauthenticated();
+      return;
     }
+    await _checkSession();
+  }
+
+  /// Asks the server whose session the saved one is.
+  ///
+  /// Only a refusal (401, 403) ends it. No answer, or one that is not the
+  /// API's (weak Wi-Fi, a deploy, a proxy), says nothing about the session:
+  /// it is kept and asked for again every ten seconds.
+  Future<void> _checkSession() async {
+    if (_checking || state is! SessionRestoring) return;
+    _checking = true;
+    _checkAgain?.cancel();
+    try {
+      final response = await ref.read(getCurrentUserUseCaseProvider).execute();
+      // Refused (a 401 signs out in dio_provider.dart), or given up for
+      // someone else's sign-in, while it was asked.
+      if (state is! SessionRestoring) return;
+
+      final user = response.data;
+      if (response.success && user != null) {
+        // Refuse to restore a session whose user has no organization. A
+        // legacy/unscoped JWT will pass /auth/me but any subsequent
+        // write would land in NULL-org limbo on the backend. Force a
+        // re-login instead so the user picks an org explicitly.
+        final orgId = user.organizationId.trim();
+        if (orgId.isEmpty) {
+          await _clearSession();
+          return;
+        }
+        final organization = user.organization ??
+            Organization(id: orgId, code: '', name: '', isActive: true);
+        // Before the state change, so the screen it leads to is already theirs.
+        _identify(user, organization);
+        state = Authenticated(
+          user: user,
+          organization: organization,
+          role: UserRole.fromApi(user.role) ?? UserRole.admin,
+        );
+      } else if (response.statusCode == 401 || response.statusCode == 403) {
+        await _clearSession();
+      } else {
+        state = const SessionRestoring(unreachable: true);
+        _checkAgain = Timer(const Duration(seconds: 10), _checkSession);
+      }
+    } finally {
+      _checking = false;
+    }
+  }
+
+  /// "Try again", while the server cannot be reached.
+  void retryRestore() {
+    if (state is! SessionRestoring) return;
+    state = const SessionRestoring();
+    _checkSession();
   }
 
   Future<String?> login({

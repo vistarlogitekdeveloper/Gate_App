@@ -10,6 +10,15 @@ class SessionLoading extends SessionState {
   const SessionLoading();
 }
 
+/// The saved session is being checked with the server. Everything waits for it
+/// as for any [SessionLoading]; SessionCheck shows instead of the app.
+class SessionRestoring extends SessionLoading {
+  const SessionRestoring({this.unreachable = false});
+
+  /// The server did not answer. The session is kept, and asked for again.
+  final bool unreachable;
+}
+
 class Unauthenticated extends SessionState {
   const Unauthenticated();
 }
