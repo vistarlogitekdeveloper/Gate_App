@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/auth/session_check.dart';
+import 'core/config/env.dart';
 import 'core/routing/app_router.dart';
 import 'core/ui/theme.dart';
 import 'core/ui/theme_controller.dart';
+import 'core/ui/widgets/test_server_strip.dart';
 
 class App extends ConsumerWidget {
   const App({super.key});
@@ -29,7 +31,10 @@ class App extends ConsumerWidget {
         return MediaQuery.withClampedTextScaling(
           minScaleFactor: 0.9,
           maxScaleFactor: 1.2,
-          child: SessionCheck(child: child ?? const SizedBox.shrink()),
+          child: TestServerStrip(
+            server: Env.testServer,
+            child: SessionCheck(child: child ?? const SizedBox.shrink()),
+          ),
         );
       },
     );

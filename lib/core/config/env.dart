@@ -1,23 +1,24 @@
-enum Environment { dev, stage, prod }
-
 class Env {
-  static Environment current = Environment.dev;
+  static const String production = 'https://api.vistarlogitek.com/api/v1/gate';
 
-  static String get baseUrl {
-    switch (current) {
-      case Environment.dev:
-        return 'https://api.vistarlogitek.com/api/v1/gate';
-      //return 'https://uat-api.vistarlogitek.com/api/v1/gate';
+  /// The server this build talks to: production, unless the build is given
+  /// another one (UAT, or one on this computer):
+  ///   --dart-define=API_BASE_URL=https://uat-api.vistarlogitek.com
+  /// The live website is built without it.
+  static final String baseUrl =
+      addressFrom(const String.fromEnvironment('API_BASE_URL'));
 
-      case Environment.stage:
-        //return 'https://api.vistarlogitek.com/api/v1/gate';
-        return 'https://uat-api.vistarlogitek.com/api/v1/gate';
-
-      case Environment.prod:
-        return 'https://api.vistarlogitek.com/api/v1/gate';
-      // return 'https://uat-api.vistarlogitek.com/api/v1/gate';
-    }
+  static String addressFrom(String given) {
+    var address = given.trim().replaceFirst(RegExp(r'/+$'), '');
+    if (address.isEmpty) return production;
+    if (!address.contains('://')) address = 'https://$address';
+    return Uri.parse(address).path.isEmpty ? '$address/api/v1/gate' : address;
   }
+
+  /// The name of the server when it is not production, else null.
+  static String? get testServer => testServerOf(baseUrl);
+  static String? testServerOf(String address) =>
+      address == production ? null : Uri.parse(address).authority;
 
   /// Admin-only backdated gate entries.
   ///
@@ -28,6 +29,4 @@ class Env {
   /// must be on. This one only hides the field; the server is what actually
   /// refuses a backdated timestamp, so turning this on alone changes nothing.
   static const bool enableBackdatedGateEntry = true;
-
-  static bool get isDebug => current == Environment.dev;
 }

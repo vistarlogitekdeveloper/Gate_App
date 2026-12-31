@@ -15,6 +15,17 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
+## Which server
+
+A build talks to production unless it is given another server:
+
+    flutter build web --release --dart-define=API_BASE_URL=https://uat-api.vistarlogitek.com
+    flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:5000
+
+`/api/v1/gate` is added when the address has no path. Such a build says
+"Test server: ..." at the top of every page. The live website is built without it
+(`lib/core/config/env.dart`).
+
 ## Usage analytics (event tracker)
 
 `lib/core/telemetry/telemetry.dart`, using the in-house `vistar_event_tracker`
