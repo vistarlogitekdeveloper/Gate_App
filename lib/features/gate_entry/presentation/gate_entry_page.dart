@@ -237,7 +237,6 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
     setState(() => _statusFilter = filter);
 
     final controller = ref.read(gateEntryControllerProvider.notifier);
-    final gateEntryState = ref.read(gateEntryControllerProvider);
     final trimmedSearch = _searchQuery.trim();
     final searchValue = trimmedSearch.isEmpty ? null : trimmedSearch;
     final period =
@@ -254,7 +253,6 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
       await controller.fetchEntries(
         query: GateEntryQuery(period: period),
         page: 1,
-        usePagination: gateEntryState.pagination != null,
       );
       return;
     }
@@ -264,7 +262,6 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
     await controller.fetchEntries(
       query: const GateEntryQuery(),
       page: 1,
-      usePagination: gateEntryState.pagination != null,
     );
   }
 
@@ -911,7 +908,6 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                           controller.fetchEntries(
                             page: 1,
                             limit: value,
-                            usePagination: true,
                           );
                         },
                       ),
@@ -975,7 +971,6 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                       controller.fetchEntries(
                         page: 1,
                         limit: value,
-                        usePagination: true,
                       );
                     },
                   ),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/auth/permissions.dart';
+import '../../../core/network/api_exceptions.dart';
 import '../../../core/network/pagination_model.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/status_chip.dart';
@@ -15,6 +16,7 @@ import '../data/reports_repository_impl.dart';
 import '../domain/models/report_models.dart';
 import '../domain/models/exception_report_item.dart';
 import '../domain/services/report_export_service.dart';
+import 'export_dates.dart';
 import '../../stock/data/stock_repository.dart';
 import '../../stock/domain/stock_report.dart';
 import '../../stock/presentation/stock_reports_page.dart';
@@ -106,7 +108,7 @@ final reportsPreviewProvider =
     final repo = ref.read(reportsRepositoryProvider);
     final filter = ReportFilter(
       startDate: query.startDate,
-      endDate: query.endDate?.add(const Duration(days: 1)),
+      endDate: query.endDate,
       vendorFilter: null,
       poFilter: null,
     );
@@ -190,8 +192,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   // the user grow this to 50 or 100 rows.
   int? _gateEntryPage = 1;
   int? _gateEntryLimit = 20;
-  bool _isExportingExcel = false;
-  bool _isExportingPdf = false;
+  bool _isExporting = false;
 
   /// Percent label shown on the export button while a large file is being
   /// generated; null when idle. Without this the button sat on a bare
@@ -413,7 +414,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   ReportFilter _buildExportFilter() {
     return ReportFilter(
       startDate: _startDate,
-      endDate: _endDate?.add(const Duration(days: 1)),
+      endDate: _endDate,
       vendorFilter: null,
       poFilter: null,
     );
@@ -469,216 +470,112 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     return data.take(limit).toList();
   }
 
-  void _exportExcel() async {
-    if (_isExportingExcel || _isExportingPdf) return;
-    setState(() => _isExportingExcel = true);
+  /// The dates are chosen and one file can hold them; else it asks. A period
+  /// chosen above ("This Month") is as good as dates.
+  Future<bool> _datesForFile() async {
+    if (_usesServerPeriod()) return true;
+    // The register is read in portions; the others are one answer of the server.
+    final months = _isRegister ? 12 : 3;
+    final start = _startDate, end = _endDate;
+    final chosen = start == null || end == null ? null : DateTimeRange(start: start, end: end);
+    if (chosen != null && !tooLong(chosen, months)) return true;
+    final dates = await askExportDates(context, months: months, chosen: chosen, pick: _pickDateRange);
+    if (dates == null || !mounted) return false;
+    // Shown on the page too, so that it lists what is in the file.
+    _setDates(dates);
+    return true;
+  }
+
+  bool get _isRegister =>
+      _selectedReport == 'Gate Entry Register' || _selectedReport == 'Vehicle TAT Report';
+
+  Future<List<GateEntryReportItem>> _registerForFile() async {
+    final rows = await ref.read(reportsRepositoryProvider).getWholeGateEntryRegister(
+          _buildExportFilter(),
+          q: _searchQuery.isEmpty ? null : _searchQuery,
+          period: _usesServerPeriod() ? _periodForGateEntryFilter() : null,
+          onRead: (read, total) {
+            if (!mounted || total <= read) return;
+            setState(() => _exportProgress =
+                'Reading ${_kRowCountFormat.format(read)} of ${_kRowCountFormat.format(total)}');
+          },
+        );
+    if (mounted) setState(() => _exportProgress = null);
+    return _applyGateEntryLocalFilter(rows);
+  }
+
+  Future<void> _export({required bool pdf}) async {
+    if (_isExporting || !await _datesForFile() || !mounted) return;
+    setState(() => _isExporting = true);
     final repo = ref.read(reportsRepositoryProvider);
     final filter = _buildExportFilter();
-    final search = _searchQuery;
+    final kind = pdf ? 'PDF' : 'Excel';
+
+    /// False: there is nothing, or the person thought better of it.
+    Future<bool> write<T>(
+        List<T> rows, Future<void> Function(List<T> rows, {ExportProgress? onProgress}) save) async {
+      if (rows.isEmpty) {
+        _tell('Nothing to export: no rows for these dates and filters.');
+        return false;
+      }
+      final all = pdf ? await _confirmPdfRowLimit(rows) : rows;
+      if (all == null) return false;
+      await save(all, onProgress: _handleExportProgress);
+      return true;
+    }
 
     try {
-      if (_selectedReport == 'Gate Entry Register') {
-        var data = await repo.getGateEntryRegister(
-          filter,
-          q: search.isEmpty ? null : search,
-          period: _usesServerPeriod() ? _periodForGateEntryFilter() : null,
-        );
-        data = _applyGateEntryLocalFilter(data);
-        if (data.isEmpty) {
-          throw Exception('No data available for the selected filters.');
-        }
-        await _exportService.exportGateEntryRegisterToExcel(data,
-            onProgress: _handleExportProgress);
-      } else if (_selectedReport == 'GRN Reconciliation Report') {
-        var data = await repo.getGrnReconReport(filter, fullDataSet: true);
-        data = data
-            .where((item) => _matchesSearchText(search, [
-                  item.gateEntryNo,
-                  item.challanNo,
-                  item.vendorName,
-                  item.vendor,
-                  item.poNumber,
-                  item.purchaseOrder,
-                  item.grnNo,
-                  item.materialDocument,
-                  item.referenceNo,
-                  item.status,
-                  item.matchedStatus,
-                ]))
-            .toList();
-        if (data.isEmpty) {
-          throw Exception('No data available for the selected filters.');
-        }
-        await _exportService.exportGrnReconReportToExcel(data,
-            onProgress: _handleExportProgress);
-      } else if (_selectedReport == 'Exception Report') {
-        var data = await repo.getExceptionReport(filter, fullDataSet: true);
-        data = data
-            .where((item) => _matchesSearchText(search, [
-                  item.gateEntryNo,
-                  item.invoiceNo,
-                  item.partNo,
-                  item.vendorName,
-                  item.vendorCode,
-                  item.poNumber,
-                  item.status,
-                  item.description,
-                ]))
-            .toList();
-        if (data.isEmpty) {
-          throw Exception('No data available for the selected filters.');
-        }
-        await _exportService.exportExceptionReportToExcel(data,
-            onProgress: _handleExportProgress);
-      } else if (_selectedReport == 'Vehicle TAT Report') {
-        var data = await repo.getGateEntryRegister(
-          filter,
-          q: search.isEmpty ? null : search,
-          period: _usesServerPeriod() ? _periodForGateEntryFilter() : null,
-        );
-        data = _applyGateEntryLocalFilter(data);
-        if (data.isEmpty) {
-          throw Exception('No data available for the selected filters.');
-        }
-        await _exportService.exportVehicleTatReportToExcel(data,
-            onProgress: _handleExportProgress);
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(_exportSuccessMessage('Excel')),
-              backgroundColor: const Color(0xFF16A34A),
-              duration: const Duration(seconds: 4)),
-        );
-      }
+      final written = switch (_selectedReport) {
+        'Gate Entry Register' => await write(await _registerForFile(),
+            pdf ? _exportService.exportGateEntryRegisterToPdf : _exportService.exportGateEntryRegisterToExcel),
+        'Vehicle TAT Report' => await write(await _registerForFile(),
+            pdf ? _exportService.exportVehicleTatReportToPdf : _exportService.exportVehicleTatReportToExcel),
+        'GRN Reconciliation Report' => await write(
+            _previewWithCardFilter(_ReportPreviewData(
+                grnRecons: await repo.getGrnReconReport(filter, fullDataSet: true))).grnRecons,
+            pdf ? _exportService.exportGrnReconReportToPdf : _exportService.exportGrnReconReportToExcel),
+        _ => await write(
+            _previewWithCardFilter(_ReportPreviewData(
+                exceptions: await repo.getExceptionReport(filter, fullDataSet: true))).exceptions,
+            pdf ? _exportService.exportExceptionReportToPdf : _exportService.exportExceptionReportToExcel),
+      };
+      if (written) _tell(_exportSuccessMessage(kind), color: const Color(0xFF16A34A));
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Export Failed: $e'), backgroundColor: Colors.red),
-        );
-      }
+      final why = switch (e) {
+        RefusedException() => e.message,
+        ApiException() => e.message,
+        _ => '$e',
+      };
+      _tell('The file was not made. $why', color: Colors.red);
     } finally {
       if (mounted) {
         setState(() {
-          _isExportingExcel = false;
+          _isExporting = false;
           _exportProgress = null;
         });
       }
     }
   }
 
-  void _exportPdf() async {
-    if (_isExportingExcel || _isExportingPdf) return;
-    setState(() => _isExportingPdf = true);
-    final repo = ref.read(reportsRepositoryProvider);
-    final filter = _buildExportFilter();
-    final search = _searchQuery;
-
-    try {
-      if (_selectedReport == 'Gate Entry Register') {
-        var data = await repo.getGateEntryRegister(
-          filter,
-          q: search.isEmpty ? null : search,
-          period: _usesServerPeriod() ? _periodForGateEntryFilter() : null,
-        );
-        data = _applyGateEntryLocalFilter(data);
-        if (data.isEmpty) {
-          throw Exception('No data available for the selected filters.');
-        }
-        final capped = await _confirmPdfRowLimit(data);
-        if (capped == null) return;
-        await _exportService.exportGateEntryRegisterToPdf(capped,
-            onProgress: _handleExportProgress);
-      } else if (_selectedReport == 'GRN Reconciliation Report') {
-        var data = await repo.getGrnReconReport(filter, fullDataSet: true);
-        data = data
-            .where((item) => _matchesSearchText(search, [
-                  item.gateEntryNo,
-                  item.challanNo,
-                  item.vendorName,
-                  item.vendor,
-                  item.poNumber,
-                  item.purchaseOrder,
-                  item.grnNo,
-                  item.materialDocument,
-                  item.referenceNo,
-                  item.status,
-                  item.matchedStatus,
-                ]))
-            .toList();
-        if (data.isEmpty) {
-          throw Exception('No data available for the selected filters.');
-        }
-        final capped = await _confirmPdfRowLimit(data);
-        if (capped == null) return;
-        await _exportService.exportGrnReconReportToPdf(capped,
-            onProgress: _handleExportProgress);
-      } else if (_selectedReport == 'Exception Report') {
-        var data = await repo.getExceptionReport(filter, fullDataSet: true);
-        data = data
-            .where((item) => _matchesSearchText(search, [
-                  item.gateEntryNo,
-                  item.invoiceNo,
-                  item.partNo,
-                  item.vendorName,
-                  item.vendorCode,
-                  item.poNumber,
-                  item.status,
-                  item.description,
-                ]))
-            .toList();
-        if (data.isEmpty) {
-          throw Exception('No data available for the selected filters.');
-        }
-        final capped = await _confirmPdfRowLimit(data);
-        if (capped == null) return;
-        await _exportService.exportExceptionReportToPdf(capped,
-            onProgress: _handleExportProgress);
-      } else if (_selectedReport == 'Vehicle TAT Report') {
-        var data = await repo.getGateEntryRegister(
-          filter,
-          q: search.isEmpty ? null : search,
-          period: _usesServerPeriod() ? _periodForGateEntryFilter() : null,
-        );
-        data = _applyGateEntryLocalFilter(data);
-        if (data.isEmpty) {
-          throw Exception('No data available for the selected filters.');
-        }
-        final capped = await _confirmPdfRowLimit(data);
-        if (capped == null) return;
-        await _exportService.exportVehicleTatReportToPdf(capped,
-            onProgress: _handleExportProgress);
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(_exportSuccessMessage('PDF')),
-              backgroundColor: const Color(0xFFDC2626),
-              duration: const Duration(seconds: 4)),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('Export Failed: $e'), backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isExportingPdf = false;
-          _exportProgress = null;
-        });
-      }
-    }
+  void _tell(String message, {Color? color}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(message), backgroundColor: color, duration: const Duration(seconds: 6)));
   }
 
   Future<void> _selectDateRange() async {
-    final picked = await showDateRangePicker(
+    final picked = await _pickDateRange();
+    if (picked != null) _setDates(picked);
+  }
+
+  void _setDates(DateTimeRange dates) => setState(() {
+        _startDate = dates.start;
+        _endDate = dates.end;
+        _resetGateEntryPaging();
+      });
+
+  Future<DateTimeRange?> _pickDateRange() {
+    return showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
@@ -700,13 +597,6 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         );
       },
     );
-    if (picked != null) {
-      setState(() {
-        _startDate = picked.start;
-        _endDate = picked.end;
-        _resetGateEntryPaging();
-      });
-    }
   }
 
   @override
@@ -969,12 +859,10 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: _ExportMenu(
-                    busy: _isExportingExcel || _isExportingPdf,
-                    progress: _isExportingExcel || _isExportingPdf
-                        ? (_exportProgress ?? 'Generating…')
-                        : null,
-                    onExcel: _exportExcel,
-                    onPdf: _exportPdf,
+                    busy: _isExporting,
+                    progress: _isExporting ? (_exportProgress ?? 'Generating…') : null,
+                    onExcel: () => _export(pdf: false),
+                    onPdf: () => _export(pdf: true),
                   ),
                 ),
               ],

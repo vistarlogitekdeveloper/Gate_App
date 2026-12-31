@@ -111,29 +111,23 @@ class GateEntryController extends StateNotifier<GateEntryState> {
       {Object? query = _queryNotProvided,
       int? page,
       int? limit,
-      bool? usePagination,
       bool refresh = false}) async {
     final baseQuery = identical(query, _queryNotProvided)
         ? state.activeQuery
         : query as GateEntryQuery?;
-    final shouldPaginate = usePagination ?? true;
     // Turning the page: the counts are for all entries and shown already.
     final turnsPage = !refresh &&
         page != null &&
         page > 1 &&
         page != state.pagination?.page &&
         state.summary.total > 0;
-    final effectiveQuery = shouldPaginate
-        ? (baseQuery ?? const GateEntryQuery()).copyWith(
-            page: refresh ? 1 : (page ?? baseQuery?.page ?? state.pagination?.page ?? 1),
-            limit: _normalizeLimit(limit ?? baseQuery?.limit ?? state.pagination?.limit ?? 20),
-            withSummary: !turnsPage,
-          )
-        : (baseQuery ?? const GateEntryQuery()).copyWith(
-            page: null,
-            limit: null,
-            withSummary: true,
-          );
+    // Always a page. Without one the server sent every entry there is, which
+    // happened after a list that failed to load.
+    final effectiveQuery = (baseQuery ?? const GateEntryQuery()).copyWith(
+      page: refresh ? 1 : (page ?? baseQuery?.page ?? state.pagination?.page ?? 1),
+      limit: _normalizeLimit(limit ?? baseQuery?.limit ?? state.pagination?.limit ?? 20),
+      withSummary: !turnsPage,
+    );
 
     final seq = ++_requestSeq;
     state = state.copyWith(isLoading: true, error: null);
@@ -312,10 +306,6 @@ class GateEntryController extends StateNotifier<GateEntryState> {
   String _entryKey(GateEntry entry) => entry.id.isNotEmpty
       ? entry.id
       : '${entry.gateEntryNo}|${entry.challanNo}';
-
-  void showAllEntries() {
-    fetchEntries(query: null, usePagination: false);
-  }
 
   Future<GateEntry?> createEntry(CreateGateEntryRequest request) async {
     state = state.copyWith(isLoading: true, error: null);

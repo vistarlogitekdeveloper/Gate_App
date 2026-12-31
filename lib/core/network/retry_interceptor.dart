@@ -46,6 +46,10 @@ class RetryInterceptor extends Interceptor {
   static const skipTelemetryKey = 'telemetry_skip';
   static const _attemptKey = 'retry_attempt';
 
+  /// `RequestOptions.extra` flag for a request that is never repeated: a large
+  /// answer, which the server would put together again each time.
+  static const onceKey = 'retry_once';
+
   static const _retryTypes = {
     DioExceptionType.connectionError,
     DioExceptionType.connectionTimeout,
@@ -56,6 +60,7 @@ class RetryInterceptor extends Interceptor {
 
   static bool isRetryable(DioException err) {
     if (err.requestOptions.method.toUpperCase() != 'GET') return false;
+    if (err.requestOptions.extra[onceKey] == true) return false;
     if (_retryTypes.contains(err.type)) return true;
     return err.type == DioExceptionType.badResponse &&
         _retryStatuses.contains(err.response?.statusCode);

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gate_reco_app/core/network/api_client.dart';
 import 'package:gate_reco_app/core/network/dio_provider.dart';
+import 'package:gate_reco_app/features/gate_entry/domain/models/gate_entry_query.dart';
 import 'package:gate_reco_app/features/gate_entry/presentation/controllers/gate_entry_controller.dart';
 import 'package:gate_reco_app/features/reports/data/reports_repository_impl.dart';
 import 'package:gate_reco_app/features/reports/domain/models/report_models.dart';
@@ -73,6 +74,14 @@ void main() {
     expect(shown(), 40);
     await list().searchEntries('');
     expect(counted(api.asked.last), true);
+  });
+
+  test('whatever came before, it is one page that is asked for, never every entry', () async {
+    // A list that failed to load, or a search, leaves no page to go by.
+    await list().searchEntries('MH12');
+    expect(container.read(gateEntryControllerProvider).pagination, isNull);
+    await list().fetchEntries(query: const GateEntryQuery(), page: 1);
+    expect(api.asked.last['limit'], 20);
   });
 
   test('nor do the export and the warehouse list, which show no counts', () async {

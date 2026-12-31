@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exceptions.dart';
 import '../../../core/network/pagination_model.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../gate_entry/domain/models/gate_entry_summary.dart';
@@ -19,6 +21,12 @@ num _readNum(dynamic value) {
   if (value == null) return 0;
   return num.tryParse(value.toString()) ?? 0;
 }
+
+/// Midnight in India, wherever the device is, as the gates and the server count
+/// their days. The offset is needed: without one the server took it for UTC,
+/// and a day began and ended at 05:30.
+String _dayStart(DateTime day) => '${day.toIso8601String().substring(0, 10)}T00:00:00.000+05:30';
+String _dayEnd(DateTime day) => '${day.toIso8601String().substring(0, 10)}T23:59:59.999+05:30';
 
 class ReportsRepository {
   final ApiClient _apiClient;
@@ -57,10 +65,10 @@ class ReportsRepository {
       query['page'] = page;
     }
     if (filter.startDate != null) {
-      query['dateFrom'] = filter.startDate!.toIso8601String();
+      query['dateFrom'] = _dayStart(filter.startDate!);
     }
     if (filter.endDate != null) {
-      query['dateTo'] = filter.endDate!.toIso8601String();
+      query['dateTo'] = _dayEnd(filter.endDate!);
     }
     if (filter.vendorFilter != null && filter.vendorFilter!.isNotEmpty) {
       query['vendor'] = filter.vendorFilter;
@@ -97,6 +105,13 @@ class ReportsRepository {
     return query;
   }
 
+  /// A refusal is not an empty report.
+  Map<String, dynamic> _checked(Map<String, dynamic> response) =>
+      response['success'] == true ? response : throw RefusedException('${response['message'] ?? ''}');
+
+  /// How long a report that comes in one answer is waited for.
+  static const _fileWait = Duration(minutes: 3);
+
   List<dynamic> _extractList(dynamic response, {String key = 'data'}) {
     final root = response is Map<String, dynamic> ? response : const <String, dynamic>{};
     final data = root[key];
@@ -128,108 +143,133 @@ class ReportsRepository {
     return const [];
   }
 
-  Future<List<GateEntryReportItem>> getGateEntryRegister(
+  /// The newest [limit] entries the dates match.
+  Future<List<GateEntryReportItem>> getGateEntryRegister(ReportFilter filter,
+      {required int limit}) async {
+    final response = await _apiClient.getRaw(
+      '/gate-entries',
+      queryParameters: _buildQuery(filter, limit: limit)
+        ..['includeSummary'] = '0', // No counts are shown.
+    );
+    return _extractList(_checked(response)).map(_registerItem).toList();
+  }
+
+  static GateEntryReportItem _registerItem(dynamic json) {
+    final map = json as Map<String, dynamic>;
+    final items = map['items'];
+    final itemList = items is List ? items : const [];
+    final gateEntryNo = (map['gateEntryNo'] ?? map['gate_entry_no'] ?? '')
+        .toString();
+    final directionRaw =
+        (map['gateMovement'] ?? map['gate_movement'] ?? '').toString();
+    final challanNo =
+        (map['challanNo'] ?? map['challan_no'] ?? map['invoiceNo'] ?? '')
+            .toString();
+    final lrNo = (map['lrNumber'] ?? map['lr_number'] ?? '').toString();
+    final dateRaw =
+        map['gateTimestamp'] ?? map['entryTime'] ?? map['createdAt'];
+    final date = DateTime.tryParse(dateRaw?.toString() ?? '') ??
+        DateTime.now();
+    final gateOutRaw = map['gateOutTimestamp'] ??
+        map['gate_out_timestamp'] ??
+        map['gateOutTime'];
+    final gateOutDate = DateTime.tryParse(gateOutRaw?.toString() ?? '');
+    final isExited = gateOutDate != null;
+    final direction = isExited ||
+            directionRaw == 'out' ||
+            directionRaw == 'outMovement'
+        ? 'Gate Out'
+        : 'Gate In';
+    final vendor = (map['vendorName'] ?? map['vendor'] ?? '').toString();
+    final vendorCode =
+        (map['vendorCode'] ?? map['vendor_code'] ?? '').toString();
+    final poNumber =
+        (map['poNumber'] ?? map['po_number'] ?? '').toString();
+    final vehicleNo =
+        (map['vehicleNo'] ?? map['vehicleNumber'] ?? '').toString();
+    final material = itemList.isNotEmpty
+        ? ((itemList.first as Map<String, dynamic>)['materialCode'] ??
+                (itemList.first as Map<String, dynamic>)['material'] ??
+                '')
+            .toString()
+        : (map['materialCode'] ?? map['material'] ?? '').toString();
+    final qty = itemList.isNotEmpty
+        ? itemList.fold<int>(0, (sum, item) {
+            final itemMap = item as Map<String, dynamic>;
+            return sum +
+                _readNum(itemMap['challanQty'] ?? itemMap['challan_qty'])
+                    .toInt();
+          })
+        : _readNum(map['qty'] ?? map['quantity']).toInt();
+    final transporter =
+        (map['transporterName'] ?? map['transporter'] ?? '').toString();
+    final status =
+        (map['statusLabel'] ?? map['status'] ?? 'Pending').toString();
+
+    return GateEntryReportItem(
+      gateEntryNo: gateEntryNo,
+      direction: direction,
+      challanNo: challanNo,
+      lrNo: lrNo,
+      date: date,
+      gateOutDate: gateOutDate,
+      material: material,
+      qty: qty,
+      vendor: vendor,
+      vendorCode: vendorCode,
+      transporter: transporter,
+      vehicleNo: vehicleNo,
+      poNumber: poNumber,
+      status: status,
+      countSheetNo: (map['countSheetNo'] ?? map['count_sheet_no'])?.toString(),
+    );
+  }
+
+  /// Entries read at a time for a file.
+  static const int _portion = 1000;
+
+  /// The register for a file: every entry the filters match, newest first, read
+  /// in portions so that neither the server nor the line has to carry all of it
+  /// at once. [onRead] hears how many of how many are here.
+  Future<List<GateEntryReportItem>> getWholeGateEntryRegister(
     ReportFilter filter, {
     String? q,
     String? period,
-    String? sortBy,
-    String? sortOrder,
-    String? status,
-    String? challan,
-    String? vendor,
-    String? po,
-    int? limit,
+    void Function(int read, int total)? onRead,
   }) async {
-    final response = await _apiClient.getRaw(
-      '/gate-entries',
-      queryParameters: _buildQuery(
-        filter,
-        includeLimit: false,
-        limit: limit,
-        q: q,
-        period: period,
-        sortBy: sortBy,
-        sortOrder: sortOrder,
-        status: status,
-        challan: challan,
-        vendor: vendor,
-        po: po,
-      )..['includeSummary'] = '0', // The export has no counts.
-    );
-
-    final success = response['success'] as bool? ?? false;
-    if (!success) return [];
-    final list = _extractList(response);
-    return list.map((e) {
-      final map = e as Map<String, dynamic>;
-      final items = map['items'];
-      final itemList = items is List ? items : const [];
-      final gateEntryNo = (map['gateEntryNo'] ?? map['gate_entry_no'] ?? '')
-          .toString();
-      final directionRaw =
-          (map['gateMovement'] ?? map['gate_movement'] ?? '').toString();
-      final challanNo =
-          (map['challanNo'] ?? map['challan_no'] ?? map['invoiceNo'] ?? '')
-              .toString();
-      final lrNo = (map['lrNumber'] ?? map['lr_number'] ?? '').toString();
-      final dateRaw =
-          map['gateTimestamp'] ?? map['entryTime'] ?? map['createdAt'];
-      final date = DateTime.tryParse(dateRaw?.toString() ?? '') ??
-          DateTime.now();
-      final gateOutRaw = map['gateOutTimestamp'] ??
-          map['gate_out_timestamp'] ??
-          map['gateOutTime'];
-      final gateOutDate = DateTime.tryParse(gateOutRaw?.toString() ?? '');
-      final isExited = gateOutDate != null;
-      final direction = isExited ||
-              directionRaw == 'out' ||
-              directionRaw == 'outMovement'
-          ? 'Gate Out'
-          : 'Gate In';
-      final vendor = (map['vendorName'] ?? map['vendor'] ?? '').toString();
-      final vendorCode =
-          (map['vendorCode'] ?? map['vendor_code'] ?? '').toString();
-      final poNumber =
-          (map['poNumber'] ?? map['po_number'] ?? '').toString();
-      final vehicleNo =
-          (map['vehicleNo'] ?? map['vehicleNumber'] ?? '').toString();
-      final material = itemList.isNotEmpty
-          ? ((itemList.first as Map<String, dynamic>)['materialCode'] ??
-                  (itemList.first as Map<String, dynamic>)['material'] ??
-                  '')
-              .toString()
-          : (map['materialCode'] ?? map['material'] ?? '').toString();
-      final qty = itemList.isNotEmpty
-          ? itemList.fold<int>(0, (sum, item) {
-              final itemMap = item as Map<String, dynamic>;
-              return sum +
-                  _readNum(itemMap['challanQty'] ?? itemMap['challan_qty'])
-                      .toInt();
-            })
-          : _readNum(map['qty'] ?? map['quantity']).toInt();
-      final transporter =
-          (map['transporterName'] ?? map['transporter'] ?? '').toString();
-      final status =
-          (map['statusLabel'] ?? map['status'] ?? 'Pending').toString();
-
-      return GateEntryReportItem(
-        gateEntryNo: gateEntryNo,
-        direction: direction,
-        challanNo: challanNo,
-        lrNo: lrNo,
-        date: date,
-        gateOutDate: gateOutDate,
-        material: material,
-        qty: qty,
-        vendor: vendor,
-        vendorCode: vendorCode,
-        transporter: transporter,
-        vehicleNo: vehicleNo,
-        poNumber: poNumber,
-        status: status,
-        countSheetNo: (map['countSheetNo'] ?? map['count_sheet_no'])?.toString(),
-      );
-    }).toList();
+    for (var attempt = 1;; attempt++) {
+      // Oldest first: an entry saved meanwhile comes last and moves none.
+      final rows = <String, Map<String, dynamic>>{};
+      var total = 0;
+      var moved = false;
+      for (var page = 1;; page++) {
+        final response = await _apiClient.getForFile(
+          '/gate-entries',
+          queryParameters: _buildQuery(filter,
+              page: page, limit: _portion, q: q, period: period, sortBy: 'gate_timestamp', sortOrder: 'asc')
+            ..['includeSummary'] = '0',
+          wait: const Duration(seconds: 60),
+          again: true,
+        );
+        final portion = _extractList(response).cast<Map<String, dynamic>>();
+        for (final row in portion) {
+          rows[row['id'].toString()] = row;
+        }
+        final now = (response['pagination']?['total'] as num?)?.toInt() ?? rows.length;
+        moved |= now < total;
+        total = now;
+        onRead?.call(rows.length, total);
+        if (portion.length < _portion) break;
+      }
+      // An entry deleted meanwhile moves the ones after it: one is skipped.
+      if (moved || rows.length != total) {
+        if (attempt < 3) continue;
+        throw RefusedException('Entries were changed while the file was being made. Try again.');
+      }
+      final newestFirst = rows.values.toList().reversed.toList();
+      mergeSort(newestFirst, compare: (a, b) => '${b['createdAt']}'.compareTo('${a['createdAt']}'));
+      return newestFirst.map(_registerItem).toList();
+    }
   }
 
   Future<GateEntryReportPage> getGateEntryRegisterPage(
@@ -276,79 +316,8 @@ class ReportsRepository {
       ),
     );
 
-    final success = response['success'] as bool? ?? false;
-    if (!success) return const GateEntryReportPage();
-    final list = _extractList(response);
-    final items = list.map((e) {
-      final map = e as Map<String, dynamic>;
-      final items = map['items'];
-      final itemList = items is List ? items : const [];
-      final gateEntryNo = (map['gateEntryNo'] ?? map['gate_entry_no'] ?? '')
-          .toString();
-      final directionRaw =
-          (map['gateMovement'] ?? map['gate_movement'] ?? '').toString();
-      final challanNo =
-          (map['challanNo'] ?? map['challan_no'] ?? map['invoiceNo'] ?? '')
-              .toString();
-      final lrNo = (map['lrNumber'] ?? map['lr_number'] ?? '').toString();
-      final dateRaw =
-          map['gateTimestamp'] ?? map['entryTime'] ?? map['createdAt'];
-      final date = DateTime.tryParse(dateRaw?.toString() ?? '') ??
-          DateTime.now();
-      final gateOutRaw = map['gateOutTimestamp'] ??
-          map['gate_out_timestamp'] ??
-          map['gateOutTime'];
-      final gateOutDate = DateTime.tryParse(gateOutRaw?.toString() ?? '');
-      final isExited = gateOutDate != null;
-      final direction = isExited ||
-              directionRaw == 'out' ||
-              directionRaw == 'outMovement'
-          ? 'Gate Out'
-          : 'Gate In';
-      final vendor = (map['vendorName'] ?? map['vendor'] ?? '').toString();
-      final vendorCode =
-          (map['vendorCode'] ?? map['vendor_code'] ?? '').toString();
-      final poNumber =
-          (map['poNumber'] ?? map['po_number'] ?? '').toString();
-      final vehicleNo =
-          (map['vehicleNo'] ?? map['vehicleNumber'] ?? '').toString();
-      final material = itemList.isNotEmpty
-          ? ((itemList.first as Map<String, dynamic>)['materialCode'] ??
-                  (itemList.first as Map<String, dynamic>)['material'] ??
-                  '')
-              .toString()
-          : (map['materialCode'] ?? map['material'] ?? '').toString();
-      final qty = itemList.isNotEmpty
-          ? itemList.fold<int>(0, (sum, item) {
-              final itemMap = item as Map<String, dynamic>;
-              return sum +
-                  _readNum(itemMap['challanQty'] ?? itemMap['challan_qty'])
-                      .toInt();
-            })
-          : _readNum(map['qty'] ?? map['quantity']).toInt();
-      final transporter =
-          (map['transporterName'] ?? map['transporter'] ?? '').toString();
-      final status =
-          (map['statusLabel'] ?? map['status'] ?? 'Pending').toString();
-
-      return GateEntryReportItem(
-        gateEntryNo: gateEntryNo,
-        direction: direction,
-        challanNo: challanNo,
-        lrNo: lrNo,
-        date: date,
-        gateOutDate: gateOutDate,
-        material: material,
-        qty: qty,
-        vendor: vendor,
-        vendorCode: vendorCode,
-        transporter: transporter,
-        vehicleNo: vehicleNo,
-        poNumber: poNumber,
-        status: status,
-        countSheetNo: (map['countSheetNo'] ?? map['count_sheet_no'])?.toString(),
-      );
-    }).toList();
+    final list = _extractList(_checked(response));
+    final items = list.map(_registerItem).toList();
 
     final summaryJson = response['summary'] as Map<String, dynamic>?;
     final paginationJson = response['pagination'] as Map<String, dynamic>?;
@@ -373,23 +342,17 @@ class ReportsRepository {
     ReportFilter filter, {
     bool fullDataSet = false,
   }) async {
-    final response = await _apiClient.getRaw(
-      '/reconciliations',
-      queryParameters: {
-        ..._buildQuery(
-          filter,
-          includeLimit: !fullDataSet,
-          limit: fullDataSet ? null : _previewLimit,
-        ),
-        // The download: every gate entry in the range, not just the newest
-        // 5,000 (a month at KB is more than that).
-        if (fullDataSet) 'all': '1',
-      },
-    );
-
-    final success = response['success'] as bool? ?? false;
-    if (!success) return [];
-    final list = _extractList(response);
+    const path = '/reconciliations';
+    final response = fullDataSet
+        ? await _apiClient.getForFile(
+            path,
+            // The download: every gate entry in the range, not just the newest
+            // 5,000 (a month at KB is more than that).
+            queryParameters: {..._buildQuery(filter, includeLimit: false), 'all': '1'},
+            wait: _fileWait,
+          )
+        : await _apiClient.getRaw(path, queryParameters: _buildQuery(filter, limit: _previewLimit));
+    final list = _extractList(_checked(response));
     return list
         .whereType<Map<String, dynamic>>()
         .map((json) {
@@ -416,23 +379,23 @@ class ReportsRepository {
         .toList();
   }
 
+  /// The server gives the newest exceptions, this many at most.
+  static const int _mostExceptions = 5000;
+
   /// See [getGrnReconReport] for why exports must opt out of the preview cap.
   Future<List<ExceptionReportItem>> getExceptionReport(
     ReportFilter filter, {
     bool fullDataSet = false,
   }) async {
-    final response = await _apiClient.getRaw(
-      '/reconciliation/exceptions',
-      queryParameters: _buildQuery(
-        filter,
-        includeLimit: !fullDataSet,
-        limit: fullDataSet ? null : _previewLimit,
-      ),
-    );
-
-    final success = response['success'] as bool? ?? false;
-    if (!success) return [];
-    final list = _extractList(response);
+    const path = '/reconciliation/exceptions';
+    final response = fullDataSet
+        ? await _apiClient.getForFile(path,
+            queryParameters: _buildQuery(filter, includeLimit: false), wait: _fileWait)
+        : await _apiClient.getRaw(path, queryParameters: _buildQuery(filter, limit: _previewLimit));
+    final list = _extractList(_checked(response));
+    if (fullDataSet && list.length >= _mostExceptions) {
+      throw RefusedException('These dates have more than $_mostExceptions exceptions. Choose fewer days.');
+    }
 
     // The exception payload identifies the gate entry but doesn't reliably
     // carry the vendor / invoice / part / qty captured at the gate. Pull the
@@ -450,13 +413,18 @@ class ReportsRepository {
       // comfortably covers the <=500 exceptions in the window; any gate entry
       // beyond that (or created just outside the window) simply renders blank
       // enrichment instead of hanging the report.
-      final entries = await getGateEntryRegister(filter, limit: 1000);
+      //
+      // A file gets all of them: a blank column there would pass for the truth.
+      final entries = fullDataSet
+          ? await getWholeGateEntryRegister(filter)
+          : await getGateEntryRegister(filter, limit: 1000);
       gateEntryByNo = {
         for (final entry in entries)
           if (entry.gateEntryNo.trim().isNotEmpty)
             entry.gateEntryNo.trim(): entry,
       };
     } catch (_) {
+      if (fullDataSet) rethrow;
       // Non-fatal: leave enrichment fields blank if the join fetch fails.
     }
 

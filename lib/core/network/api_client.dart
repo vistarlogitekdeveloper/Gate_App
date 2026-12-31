@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'api_exceptions.dart';
 import 'api_response.dart';
+import 'retry_interceptor.dart';
 
 /// For a file: it takes as long as the line needs, not the 15 seconds that do
 /// for everything else.
@@ -54,6 +55,37 @@ class ApiClient {
     } catch (e) {
       throw Exception(e.toString());
     }
+  }
+
+  /// A read that ends up in a file. It is waited for as long as [wait], and then
+  /// not asked for again, unless [again]: a small part of the file. Throws a
+  /// [RefusedException] with the server's reason, or a [NetworkException]; the
+  /// message of either can be shown.
+  Future<Map<String, dynamic>> getForFile(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    required Duration wait,
+    bool again = false,
+  }) async {
+    try {
+      final response = await _dio.get(
+        path,
+        queryParameters: queryParameters,
+        options: Options(
+          receiveTimeout: wait,
+          extra: {if (!again) RetryInterceptor.onceKey: true},
+        ),
+      );
+      final body = response.data;
+      if (body is Map<String, dynamic>) {
+        if (body['success'] == true) return body;
+        throw RefusedException((body['message'] ?? '').toString());
+      }
+    } on DioException catch (e) {
+      if (e.response?.data is Map) throw RefusedException(_extractErrorMessage(e));
+    }
+    throw NetworkException('The server could not be reached, or did not answer in time. '
+        'Check the connection and try again.');
   }
 
   Future<Map<String, dynamic>> postRaw(
