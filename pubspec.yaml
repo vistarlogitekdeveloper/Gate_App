@@ -48,6 +48,8 @@ dependencies:
   # challan needs a full-resolution still. Camera permissions are already
   # declared on both platforms for the QR scanner, so this adds none.
   image_picker: ^1.1.2
+  # Photos are made smaller before they are sent.
+  image: ^4.3.0
 
   # ---------- Utilities ----------
   intl: ^0.20.2

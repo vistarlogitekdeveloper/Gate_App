@@ -15,6 +15,7 @@ import '../../../core/network/api_response.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/loading_overlay.dart';
 import '../../../core/ui/widgets/logout_action.dart';
+import '../data/dto/check_challan_uniqueness_response.dart';
 import '../data/gate_entry_repository_impl.dart';
 import '../domain/gate_entry_repository.dart';
 import '../domain/models/count_sheet.dart';
@@ -29,6 +30,7 @@ import '../domain/services/on_device_ocr.dart';
 import 'widgets/e_invoice_qr_scanner_page.dart';
 import 'widgets/scan_review_sheet.dart';
 import 'widgets/search_picker_dialog.dart';
+import 'widgets/send_photo_dialog.dart';
 import 'count_sheet_print.dart';
 import '../../approvals/data/approvals_repository.dart';
 import '../../approvals/presentation/blocked_material_dialog.dart';
@@ -99,6 +101,10 @@ class _ChallanFieldState {
   _ExtraVendor? vendor;
 
   bool isChecking = false;
+  // The check under way, for Save to wait on.
+  Future<void>? check;
+  // The last check did not get through: nothing is known about this number.
+  bool checkFailed = false;
   bool? isUnique;
   String? localError;
   String? serverError;
@@ -141,6 +147,7 @@ class _ChallanFieldState {
 
   void clearRemoteState() {
     isUnique = null;
+    checkFailed = false;
     serverError = null;
     lastCheckedValue = null;
     lastCheckedVendor = null;
@@ -815,10 +822,6 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         .toList();
   }
 
-  bool _hasAnyChallanChecking() {
-    return _challanFields.any((f) => f.isChecking);
-  }
-
   void _onChallanFieldChanged(int index, String value) {
     if (index < 0 || index >= _challanFields.length) return;
     final field = _challanFields[index];
@@ -829,6 +832,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     // cross-field duplicate scan so we don't rebuild the whole form per keystroke.
     final hadRemoteState = field.isUnique != null ||
         field.serverError != null ||
+        field.checkFailed ||
         field.lastCheckedValue != null ||
         field.duplicateGateEntryId != null ||
         field.duplicateGateEntryNo != null;
@@ -922,9 +926,9 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     // The duplicate rule is per vendor, so a result for this invoice under a
     // different vendor code says nothing about this one: check again.
     final vendorCode = _rowVendorCode(field);
-    if (field.isChecking ||
-        (field.lastCheckedValue == challanNo &&
-            field.lastCheckedVendor == vendorCode)) {
+    if (field.isChecking) return field.check;
+    if (field.lastCheckedValue == challanNo &&
+        field.lastCheckedVendor == vendorCode) {
       return;
     }
 
@@ -933,111 +937,94 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         : RegExp(r'^[0-9/-]+$').hasMatch(challanNo);
     if (!formatOk) return;
 
+    await (field.check = _askServer(field, index, challanNo, vendorCode));
+  }
+
+  Future<void> _askServer(_ChallanFieldState field, int index, String challanNo,
+      String vendorCode) async {
     setState(() {
       field.isChecking = true;
+      field.checkFailed = false;
       field.serverError = null;
       field.isUnique = null;
     });
 
+    ChallanUniquenessData? answer;
     try {
-      final repo = ref.read(gateEntryRepositoryProvider);
       // One invoice number per vendor per financial year (April-March): the
       // backend refuses it only for the same vendor, or when either side has
       // no vendor code. So the vendor code must be sent with every check.
-      final result = await repo.checkChallanUniqueness(
-        challanNo,
-        vendorCode: vendorCode.isNotEmpty ? vendorCode : null,
-        financialYear: _currentFinancialYear(DateTime.now()),
-      );
-      if (!mounted) return;
+      final result =
+          await ref.read(gateEntryRepositoryProvider).checkChallanUniqueness(
+                challanNo,
+                vendorCode: vendorCode.isNotEmpty ? vendorCode : null,
+                financialYear: _currentFinancialYear(DateTime.now()),
+              );
+      answer = result.data?.data;
+    } catch (_) {
+      // No answer, as below.
+    }
+    if (!mounted) return;
 
-      // The vendor (or the invoice) changed while this check was in flight —
-      // the re-check that change asked for was skipped as "already checking",
-      // so this result is stale. Drop it and check the current values.
-      if (_rowVendorCode(field) != vendorCode ||
-          field.controller.text.trim() != challanNo) {
-        field.isChecking = false;
-        field.lastCheckedValue = null;
-        // Awaited, so _checkAllChallansBeforeSubmit sees the fresh answer.
-        if (index < _challanFields.length && identical(_challanFields[index], field)) {
-          await _checkSingleChallan(index);
-        }
+    // The vendor (or the invoice) changed while this check was in flight —
+    // the re-check that change asked for was skipped as "already checking",
+    // so this result is stale. Drop it and check the current values.
+    if (_rowVendorCode(field) != vendorCode ||
+        field.controller.text.trim() != challanNo) {
+      field.isChecking = false;
+      field.lastCheckedValue = null;
+      // Awaited, so _checkAllChallansBeforeSubmit sees the fresh answer.
+      if (index < _challanFields.length &&
+          identical(_challanFields[index], field)) {
+        await _checkSingleChallan(index);
+      }
+      return;
+    }
+
+    setState(() {
+      field.isChecking = false;
+      if (answer == null) {
+        // The line, not the number: nothing is known, so nothing is held
+        // against it. Save asks again, and the server refuses a duplicate.
+        field.checkFailed = true;
         return;
       }
-
-      setState(() {
-        field.isChecking = false;
-        field.lastCheckedValue = challanNo;
-        field.lastCheckedVendor = vendorCode;
-        field.duplicateVendorCode = result.data?.data?.existingVendorCode;
-        if (result.success && result.data != null) {
-          final unique = result.data!.data?.isUnique ?? false;
-          final duplicateGateEntryId = result.data!.data?.existingGateEntryId;
-          final duplicateGateEntryNo = result.data!.data?.existingGateEntryNo;
-          final isCurrentEditEntry = _isCurrentEntryDuplicate(
-            duplicateGateEntryId: duplicateGateEntryId,
-            duplicateGateEntryNo: duplicateGateEntryNo,
+      field.lastCheckedValue = challanNo;
+      field.lastCheckedVendor = vendorCode;
+      field.duplicateVendorCode = answer.existingVendorCode;
+      field.isUnique = answer.isUnique ||
+          _isCurrentEntryDuplicate(
+            duplicateGateEntryId: answer.existingGateEntryId,
+            duplicateGateEntryNo: answer.existingGateEntryNo,
           );
-
-          field.isUnique = unique || isCurrentEditEntry;
-          if (field.isUnique == true) {
-            field.serverError = null;
-            field.duplicateGateEntryId = null;
-            field.duplicateGateEntryNo = null;
-          } else {
-            // The ids first: duplicateWarningText is built from them.
-            field.duplicateGateEntryId = duplicateGateEntryId;
-            field.duplicateGateEntryNo = duplicateGateEntryNo;
-            field.serverError = field.duplicateWarningText ??
-                'Invoice already exists in this financial year '
-                    '(Entry: ${result.data!.data?.existingGateEntryNo ?? '-'})';
-          }
-        } else {
-          final duplicateGateEntryId = result.data?.data?.existingGateEntryId;
-          final duplicateGateEntryNo = result.data?.data?.existingGateEntryNo;
-          final isCurrentEditEntry = _isCurrentEntryDuplicate(
-            duplicateGateEntryId: duplicateGateEntryId,
-            duplicateGateEntryNo: duplicateGateEntryNo,
-          );
-
-          field.isUnique = isCurrentEditEntry;
-          if (isCurrentEditEntry) {
-            field.serverError = null;
-            field.duplicateGateEntryId = null;
-            field.duplicateGateEntryNo = null;
-          } else {
-            field.serverError = result.message.isNotEmpty
-                ? result.message
-                : 'Failed to verify challan';
-            field.duplicateGateEntryId = duplicateGateEntryId;
-            field.duplicateGateEntryNo = duplicateGateEntryNo;
-          }
-        }
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        field.isChecking = false;
-        field.isUnique = false;
-        field.lastCheckedValue = challanNo;
-        field.lastCheckedVendor = vendorCode;
-        field.serverError = 'Error checking challan uniqueness';
+      if (field.isUnique == true) {
+        field.serverError = null;
         field.duplicateGateEntryId = null;
         field.duplicateGateEntryNo = null;
-      });
-    }
+      } else {
+        // The ids first: duplicateWarningText is built from them.
+        field.duplicateGateEntryId = answer.existingGateEntryId;
+        field.duplicateGateEntryNo = answer.existingGateEntryNo;
+        field.serverError = field.duplicateWarningText ??
+            'Invoice already exists in this financial year '
+                '(Entry: ${answer.existingGateEntryNo ?? '-'})';
+      }
+    });
   }
+
+  /// How long Save waits for the duplicate check on a bad line.
+  static const _checkWait = Duration(seconds: 5);
 
   Future<bool> _checkAllChallansBeforeSubmit() async {
     final hasLocalDuplicates = _refreshLocalDuplicateErrors();
     setState(() {});
     if (hasLocalDuplicates) return false;
 
-    for (var i = 0; i < _challanFields.length; i++) {
-      final text = _challanFields[i].controller.text.trim();
-      if (text.isEmpty) continue;
-      await _checkSingleChallan(i);
-    }
+    await Future.wait([
+      for (var i = 0; i < _challanFields.length; i++)
+        if (_challanFields[i].controller.text.trim().isNotEmpty)
+          _checkSingleChallan(i),
+    ]).timeout(_checkWait, onTimeout: () => const []);
 
     return !_challanFields.any((f) {
       final hasText = f.controller.text.trim().isNotEmpty;
@@ -1714,13 +1701,22 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     Scrollable.ensureVisible(first.context, alignment: 0.2, duration: const Duration(milliseconds: 300));
   }
 
+  // One save at a time: a second press while the first still asks or checks
+  // would save the vehicle twice.
+  bool _saving = false;
+  bool _awaitingChecks = false;
+
   Future<void> _submit({bool printAfter = false}) async {
-    if (_hasAnyChallanChecking()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please wait, checking challan...')),
-      );
-      return;
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _save(printAfter: printAfter);
+    } finally {
+      _saving = false;
     }
+  }
+
+  Future<void> _save({required bool printAfter}) async {
     if (!await _blockedMaterialsCleared() || !mounted) return;
 
     final challanNos = _currentChallanNos();
@@ -1734,8 +1730,10 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         return;
       }
 
+      setState(() => _awaitingChecks = true);
       final allValid = await _checkAllChallansBeforeSubmit();
       if (!mounted) return;
+      setState(() => _awaitingChecks = false);
       if (!allValid) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -1834,6 +1832,14 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
             duration: Duration(seconds: sheetNote.isEmpty ? 4 : 6),
           ),
         );
+
+        final form = ref.read(gateEntryFormControllerProvider.notifier);
+        final photo = form.unsentPhoto;
+        if (photo != null) {
+          await showSendPhotoDialog(context,
+              fileName: photo.fileName, send: form.sendPhoto);
+          if (!mounted) return;
+        }
 
         if (printAfter && !isEdit && createdEntry != null) {
           try {
@@ -2026,6 +2032,16 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
               return _challanFields[i].blockingErrorText;
             },
           ),
+          if (_challanFields[i].checkFailed) ...[
+            const SizedBox(height: 8),
+            Text(
+              'This number could not be checked for duplicates. '
+              'It is checked again when you save.',
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13),
+            ),
+          ],
           if (_challanFields[i].duplicateWarningText != null) ...[
             const SizedBox(height: 8),
             Align(
@@ -2432,7 +2448,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(gateEntryFormControllerProvider);
-    final isLoading = state.isLoading;
+    final isLoading = state.isLoading || _awaitingChecks;
     final compactLayout = isMobile(context) || isTablet(context);
     final horizontalPadding = compactLayout ? 12.0 : 24.0;
     final cardPadding = compactLayout ? 18.0 : 32.0;

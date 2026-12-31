@@ -280,7 +280,8 @@ class ApprovalsRepository {
     final file = filePath != null && filePath.isNotEmpty
         ? await MultipartFile.fromFile(filePath, filename: fileName)
         : MultipartFile.fromBytes(bytes ?? const [], filename: fileName);
-    _ok(await _api.postRaw('/held-entries/${Uri.encodeComponent(id)}/attachments', data: FormData.fromMap({'file': file})));
+    _ok(await _api.postRaw('/held-entries/${Uri.encodeComponent(id)}/attachments',
+        data: FormData.fromMap({'file': file}), options: fileUpload()));
   }
 
   Future<String> attachmentUrl(String id, String attachmentId) async {

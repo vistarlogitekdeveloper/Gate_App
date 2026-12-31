@@ -20,6 +20,7 @@ class GateEntryQuery {
     this.yesterday,
     this.thisWeek,
     this.thisMonth,
+    this.withSummary = true,
   });
 
   final int? page;
@@ -41,6 +42,10 @@ class GateEntryQuery {
   final bool? thisWeek;
   final bool? thisMonth;
 
+  /// The counts above the list. The server counts every entry for them, so
+  /// leave them out where they are not shown or are known already.
+  final bool withSummary;
+
   GateEntryQuery copyWith({
     Object? page = _gateEntryQueryUnset,
     Object? limit = _gateEntryQueryUnset,
@@ -60,6 +65,7 @@ class GateEntryQuery {
     bool? yesterday,
     bool? thisWeek,
     bool? thisMonth,
+    bool? withSummary,
   }) {
     return GateEntryQuery(
       page: identical(page, _gateEntryQueryUnset) ? this.page : page as int?,
@@ -82,6 +88,7 @@ class GateEntryQuery {
       yesterday: yesterday ?? this.yesterday,
       thisWeek: thisWeek ?? this.thisWeek,
       thisMonth: thisMonth ?? this.thisMonth,
+      withSummary: withSummary ?? this.withSummary,
     );
   }
 
@@ -112,6 +119,7 @@ class GateEntryQuery {
     add('yesterday', yesterday);
     add('thisWeek', thisWeek);
     add('thisMonth', thisMonth);
+    if (!withSummary) add('includeSummary', '0');
 
     return params;
   }

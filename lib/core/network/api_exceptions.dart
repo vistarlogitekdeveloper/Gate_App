@@ -25,3 +25,15 @@ class ServerException extends ApiException {
       int? statusCode])
       : super(statusCode: statusCode, data: data);
 }
+
+/// The server answered and said no; [message] is its reason, which can be
+/// shown. Without an answer there is only a technical text. Reads like the
+/// plain Exception it stands in for.
+class RefusedException implements Exception {
+  RefusedException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'Exception: $message';
+}
