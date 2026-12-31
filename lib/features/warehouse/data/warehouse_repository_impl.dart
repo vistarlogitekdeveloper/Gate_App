@@ -95,24 +95,6 @@ class WarehouseRepositoryImpl implements WarehouseRepository {
   }
 
   @override
-  Future<String?> getAttachmentUrl(String id, String attachmentId) async {
-    final response = await _apiClient.getRaw(
-      '/gate-entries/$id/attachments/$attachmentId/url',
-    );
-    final success = response['success'] as bool? ?? false;
-    if (!success) {
-      throw Exception(response['message'] ?? 'Failed to fetch attachment URL');
-    }
-
-    final data = response['data'];
-    if (data is Map<String, dynamic>) {
-      return (data['url'] ?? data['signedUrl'])?.toString();
-    }
-    if (data is String) return data;
-    return response['url']?.toString();
-  }
-
-  @override
   Future<void> createGrn(WarehouseGrnRequest request) async {
     final response = await _apiClient.postRaw('/grn', data: request.toJson());
     final success = response['success'] as bool? ?? false;

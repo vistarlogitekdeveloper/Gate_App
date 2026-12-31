@@ -80,7 +80,10 @@ class GateEntryDetailController extends StateNotifier<GateEntryDetailState> {
 
   Future<void> fetch() async {
     state = state.copyWith(isLoading: true, error: null);
+    // The entry does not wait for its photos.
+    final listing = _getAttachmentsUseCase.execute(id);
     final entry = await _getGateEntryUseCase.execute(id);
+    if (!mounted) return;
     if (entry == null) {
       state = state.copyWith(
         isLoading: false,
@@ -88,25 +91,24 @@ class GateEntryDetailController extends StateNotifier<GateEntryDetailState> {
       );
       return;
     }
-    final attachmentsResponse = await _getAttachmentsUseCase.execute(id);
-    final apiAttachments = attachmentsResponse.success &&
-            attachmentsResponse.data != null
-        ? attachmentsResponse.data!
-        : const <AttachmentInfo>[];
-    final attachmentError = attachmentsResponse.success
-        ? null
-        : (attachmentsResponse.message.isNotEmpty
-            ? attachmentsResponse.message
-            : 'Failed to load attachments');
-
-
-    final cached =
-        _ref.read(attachmentCacheProvider.notifier).getAttachments(id);
     state = state.copyWith(
       isLoading: false,
       entry: entry,
-      attachments: _mergeAttachments(apiAttachments, cached),
-      uploadError: attachmentError,
+      attachments: _mergeAttachments(
+        state.attachments,
+        _ref.read(attachmentCacheProvider.notifier).getAttachments(id),
+      ),
+    );
+
+    final listed = await listing;
+    if (!mounted) return;
+    state = state.copyWith(
+      attachments: _mergeAttachments(listed.data ?? const [], state.attachments),
+      uploadError: listed.success
+          ? null
+          : (listed.message.isNotEmpty
+              ? listed.message
+              : 'Failed to load attachments'),
     );
   }
 

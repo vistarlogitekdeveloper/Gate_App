@@ -12,7 +12,6 @@ abstract class WarehouseRepository {
   );
   Future<void> approveGateEntry(String id);
   Future<void> closeGateEntry(String id);
-  Future<String?> getAttachmentUrl(String id, String attachmentId);
   Future<void> createGrn(WarehouseGrnRequest request);
   /// The server's counts over every entry of [filter]'s period.
   Future<ReconciliationCounts> getReconciliationCounts(
