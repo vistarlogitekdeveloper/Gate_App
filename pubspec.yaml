@@ -80,6 +80,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  url_launcher_platform_interface: ^2.3.0
 
   # ---------- Code Generation ----------
   build_runner: ^2.4.12

@@ -7,6 +7,7 @@ import '../../../core/auth/session_state.dart';
 import '../../../core/auth/user_role.dart';
 import '../../../core/ui/widgets/logout_action.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
+import '../domain/models/attachment.dart';
 import '../domain/models/gate_entry.dart';
 import '../domain/services/gate_pass_pdf_service.dart';
 import 'controllers/gate_entry_detail_controller.dart';
@@ -14,13 +15,12 @@ import 'controllers/gate_entry_controller.dart';
 import 'count_sheets_page.dart';
 import 'gate_entry_form_page.dart';
 import 'widgets/delete_gate_entry_dialog.dart';
+import 'widgets/entry_photos.dart';
 
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/section_header.dart';
 import '../../../core/ui/widgets/skeleton_loader.dart';
 import '../data/gate_entry_repository_impl.dart';
-import '../../warehouse/data/warehouse_repository_impl.dart';
 import '../../warehouse/domain/models/warehouse_gate_entry.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
 import '../../warehouse/presentation/warehouse_grn_create_page.dart';
@@ -339,7 +339,8 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
               ? Center(child: Text('Error: ${state.error}'))
               : state.entry == null
                   ? const Center(child: Text('Entry not found'))
-                  : _buildDetailView(context, state.entry!, role),
+                  : _buildDetailView(
+                      context, state.entry!, role, state.attachments),
     );
   }
 
@@ -367,7 +368,8 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
   }
 
   Widget _buildDetailView(
-      BuildContext context, GateEntry entry, UserRole? role) {
+      BuildContext context, GateEntry entry, UserRole? role,
+      List<AttachmentInfo> photos) {
     final isGateIn = entry.gateMovement == GateMovement.inMovement;
     final directionColor = isGateIn ? Colors.indigo : Colors.deepOrange;
     final sc = _statusColor(entry.status);
@@ -517,6 +519,17 @@ class _GateEntryDetailSecurityViewState extends ConsumerState<_GateEntryDetailSe
                     (item) => _itemRow(context, item),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // ── Photos ────────────────────────────────────────────
+            if (photos.isNotEmpty) ...[
+              _sectionCard(
+                context,
+                title: 'Photos',
+                icon: Icons.photo_outlined,
+                children: [EntryPhotos(entryId: entry.id, photos: photos)],
               ),
               const SizedBox(height: 12),
             ],
@@ -1215,28 +1228,6 @@ class _WarehouseGateEntryDetailViewState
     }
   }
 
-  Future<void> _openAttachment(String attachmentId) async {
-    final repo = ref.read(warehouseRepositoryProvider);
-    try {
-      final url = await repo.getAttachmentUrl(widget.entryId, attachmentId);
-      if (url == null || url.isEmpty) {
-        throw Exception('Attachment URL not found');
-      }
-      final uri = Uri.parse(url);
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to open attachment')),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to open attachment: $e')),
-      );
-    }
-  }
-
   void _syncControllers(WarehouseGateEntryDetail entry) {
     if (isEditing && _lastSyncedEntryId == entry.id) return;
     _vendorController.text = entry.vendorName;
@@ -1733,28 +1724,12 @@ class _WarehouseGateEntryDetailViewState
       );
     }
 
-    return Column(
-      children: entry.attachments
-          .map(
-            (a) => Card(
-              elevation: 0,
-              margin: const EdgeInsets.only(bottom: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
-                ),
-              ),
-              child: ListTile(
-                title: Text(a.fileName),
-                trailing: TextButton(
-                  onPressed: () => _openAttachment(a.id),
-                  child: const Text('View'),
-                ),
-              ),
-            ),
-          )
-          .toList(),
+    return EntryPhotos(
+      entryId: widget.entryId,
+      photos: [
+        for (final a in entry.attachments)
+          AttachmentInfo(id: a.id, fileName: a.fileName),
+      ],
     );
   }
 
