@@ -122,38 +122,22 @@ class WarehouseRepositoryImpl implements WarehouseRepository {
   }
 
   @override
-  Future<List<WarehouseReconciliationRecord>> getReconciliations({
-    DateTime? dateFrom,
-    DateTime? dateTo,
-    ReconciliationPeriodFilter? filter,
-  }) async {
-    final params = <String, dynamic>{'limit': _maxRecords};
-    final hasExplicitRange = dateFrom != null || dateTo != null;
-    if (dateFrom != null) {
-      params['dateFrom'] = dateFrom.toIso8601String();
-    }
-    if (dateTo != null) {
-      params['dateTo'] = dateTo.toIso8601String();
-    }
-    if (!hasExplicitRange && filter != null) {
-      params['filter'] = filter.apiValue;
-    }
-
+  Future<ReconciliationCounts> getReconciliationCounts(
+      ReconciliationPeriodFilter filter) async {
     final response = await _apiClient.getRaw(
       '/reconciliations',
-      queryParameters: params,
+      queryParameters: {
+        'view': 'page',
+        'page': 1,
+        'limit': 1,
+        if (filter != ReconciliationPeriodFilter.all) 'filter': filter.apiValue,
+      },
     );
     final success = response['success'] as bool? ?? false;
     if (!success) {
       throw Exception(response['message'] ?? 'Failed to load reconciliations');
     }
-
-    final data = response['data'];
-    final list = data is List ? data : const [];
-    return list
-        .whereType<Map<String, dynamic>>()
-        .map(WarehouseReconciliationRecord.fromJson)
-        .toList();
+    return ReconciliationCounts.fromResponse(response);
   }
 
   @override

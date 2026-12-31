@@ -35,6 +35,7 @@ class WarehouseReconciliationRecord {
   final String challanNo;
   final String vendorName;
   final String vendorCode;
+  final String vehicleNo;
   final DateTime? gateTimestamp;
   final String gateStatus;
   final String status;
@@ -94,6 +95,7 @@ class WarehouseReconciliationRecord {
     required this.challanNo,
     required this.vendorName,
     required this.vendorCode,
+    this.vehicleNo = '',
     required this.gateTimestamp,
     required this.gateStatus,
     required this.status,
@@ -138,6 +140,7 @@ class WarehouseReconciliationRecord {
       challanNo: (json['challanNo'] ?? '').toString(),
       vendorName: (json['vendorName'] ?? '').toString(),
       vendorCode: (json['vendorCode'] ?? '').toString(),
+      vehicleNo: (json['vehicleNo'] ?? '').toString(),
       gateTimestamp: _readDate(json['gateTimestamp']),
       gateStatus: (json['gateStatus'] ?? '').toString(),
       status: statusCode,
@@ -291,28 +294,48 @@ class WarehouseReconciliationStatusBreakdown {
       grnNotPosted + quantityMismatch + duplicateGrn + wrongPoMaterial;
 }
 
-class WarehouseReconciliationSummary {
-  final int matched;
-  final int pending;
-  final int exception;
-
-  const WarehouseReconciliationSummary({
-    required this.matched,
-    required this.pending,
-    required this.exception,
+/// The server's counts of a period (and a search), next to a page of
+/// `GET /reconciliations`.
+class ReconciliationCounts {
+  const ReconciliationCounts({
+    this.entries = 0,
+    this.byStatus = const WarehouseReconciliationStatusBreakdown(),
+    this.openExceptions = 0,
+    this.resolved = 0,
+    this.orphanGrns = 0,
   });
-}
 
-class WarehouseManagerDashboardSummary {
-  final int pendingApproval;
-  final int exceptions;
-  final int approvedToday;
+  factory ReconciliationCounts.fromResponse(Map<String, dynamic> response) {
+    Map<String, dynamic> at(Map<String, dynamic> map, String key) =>
+        map[key] is Map<String, dynamic>
+            ? map[key] as Map<String, dynamic>
+            : const {};
+    int number(dynamic value) => value is num ? value.toInt() : 0;
 
-  const WarehouseManagerDashboardSummary({
-    required this.pendingApproval,
-    required this.exceptions,
-    required this.approvedToday,
-  });
+    final summary = at(at(response, 'reconciliation'), 'summary');
+    final entries = at(summary, 'gateEntries');
+    final byStatus =
+        WarehouseReconciliationStatusBreakdown.fromJson(at(entries, 'byStatus'));
+    return ReconciliationCounts(
+      entries: number(entries['total']),
+      byStatus: byStatus,
+      openExceptions: entries['openExceptions'] == null
+          ? byStatus.totalExceptions
+          : number(entries['openExceptions']),
+      resolved: number(entries['resolved']),
+      orphanGrns: number(at(summary, 'orphanGrns')['total']),
+    );
+  }
+
+  final int entries;
+  final WarehouseReconciliationStatusBreakdown byStatus;
+
+  /// Exceptions nobody has resolved yet.
+  final int openExceptions;
+  final int resolved;
+
+  /// GRN lines without a gate entry.
+  final int orphanGrns;
 }
 
 class WarehouseReconciliationActionRequest {

@@ -29,7 +29,12 @@ class ReconciliationDashboardSummary {
       final wrongPoMaterial = _readInt(byStatus['wrongPoMaterial']);
 
       return ReconciliationDashboardSummary(
-        totalExceptions: nonMatched,
+        // Without the entries that need no GRN.
+        totalExceptions: pendingGrn +
+            grnNotPosted +
+            qtyMismatch +
+            duplicateGrn +
+            wrongPoMaterial,
         missingTotal: pendingGrn + grnNotPosted,
         mismatchTotal: qtyMismatch,
         totalFieldIssues: duplicateGrn + wrongPoMaterial,

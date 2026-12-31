@@ -8,7 +8,6 @@ GateReco is a warehouse operations app used to:
 
 - record gate entries and gate exits
 - verify and approve incoming material records
-- create GRNs for verified gate entries
 - review reconciliation outcomes between gate entries and SAP/GRN data
 - export operational and exception reports
 
@@ -402,20 +401,22 @@ Page title:
 
 - `Pending GRNs`
 
-The list shows summary records with:
+The list shows every gate entry that is still waiting for its GRN, 50 to a page, with:
 
 - Gate Entry No
+- Invoice
 - Vendor
 - Vehicle
-- PO
 - Date
-- Status
+- Waiting (how many days; red after 3 days)
 
-Tap a record to open details.
+Search looks for the entry number, invoice, vendor or vehicle. Tap a record to open details.
+
+An entry leaves the list once its GRN is posted in SAP and the SAP GRN file is uploaded. GRNs are not created in this app.
 
 ## 7.2 Verifying a Pending GRN Entry
 
-In the warehouse detail view, executives can verify the entry before GRN creation.
+In the warehouse detail view, executives can verify the entry.
 
 Fields used during verification:
 
@@ -437,32 +438,6 @@ Actions:
 - `Cancel`
 
 If the record is already verified, the page shows that clearly.
-If GRN is already created, verification is locked.
-
-## 7.3 Creating a GRN
-
-After verification, executives can click `Create GRN`.
-
-The GRN form shows one section per item with:
-
-- Material Name
-- Received Qty
-- Accepted Qty
-- Rejected Qty
-
-Optional field:
-
-- Remarks
-
-Validation rule:
-
-- `Accepted + Rejected must equal Received`
-
-Success message:
-
-- `GRN submitted successfully`
-
-If GRN is already complete, the detail screen shows that GRN has already been created.
 
 ## 8. Reconciliation Module
 
@@ -474,8 +449,9 @@ Warehouse Executive users see `Reconciliation Exceptions`.
 
 What the page includes:
 
-- list of actionable exceptions
-- item count in desktop view
+- list of every open exception, 50 to a page
+- how many are open
+- search
 - record detail view
 - import history panel when imports happened in the current session
 
@@ -489,7 +465,7 @@ Each exception item can show:
 
 ### Resolve behavior
 
-The screen shows a `Resolve` action, but resolution is allowed only for manager-like roles. If a user without permission attempts it, the app shows an access denied message.
+Open an exception to see everything known of it. Users who may resolve exceptions (Admin and Warehouse Manager, unless Roles & access says otherwise) see `Resolve exception` at the bottom of that page. It asks for a note. The same page opens from the manager's Reconciliation screen.
 
 ### Import SAP GRNs
 
@@ -717,8 +693,6 @@ Examples of built-in messages:
 - `At least one challan is required`
 - `Please fix duplicate/invalid challans`
 - `Vendor not found. You can enter vendor name manually.`
-- `Please verify before creating GRN`
-- `Verification is locked because GRN is already created.`
 - `No attachments uploaded yet.`
 - `No records found`
 
@@ -745,19 +719,19 @@ What to do:
 - confirm whether the challan has already been recorded
 - correct the challan number if it was typed incorrectly
 
-### I cannot create a GRN
+### An entry stays under Pending GRNs
 
 Possible reasons:
 
-- the gate entry is not verified yet
-- the GRN for that record is already completed
+- its GRN is not posted in SAP yet
+- the SAP GRN file with it is not uploaded yet
+- the invoice number at the gate and in SAP differ
 
 ### I cannot verify a warehouse entry
 
 Possible reasons:
 
 - mandatory verification fields are empty
-- the record is locked because GRN is already created
 
 ### A report export did not appear
 
@@ -774,7 +748,7 @@ For a typical inbound material process, the intended flow is:
 1. Gate Security creates the gate entry.
 2. Warehouse Executive opens the pending GRN record.
 3. Warehouse Executive verifies vendor, vehicle, PO, and remarks.
-4. Warehouse Executive creates the GRN.
+4. The GRN is posted in SAP, and a Manager/Admin uploads the SAP GRN file.
 5. Manager/Admin reviews dashboards and reconciliation outputs.
 6. Manager/Admin uses Gate Entry actions such as approve or close when available.
 7. Users export reports when they need operational or audit-style output.

@@ -29,6 +29,8 @@ import '../../../core/ui/widgets/progress_dialog.dart';
 
 // --- Warehouse imports for Exec/Manager dashboards ---
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
+import '../../reconciliation/domain/reconciliation_period_filter.dart';
+import '../domain/entities/manager_dashboard.dart';
 import '../../warehouse/domain/models/warehouse_reconciliation.dart';
 import '../../warehouse/domain/models/reconciliation_dashboard.dart';
 import '../../../core/ui/formatters.dart';
@@ -66,14 +68,13 @@ class DashboardPage extends ConsumerWidget {
     final List<ProviderOrFamily> watchedProviders;
     if (isManager) {
       watchedProviders = [
-        warehouseManagerDashboardSummaryProvider,
-        warehouseManagerAdminKpiProvider,
+        managerDashboardProvider,
         reconciliationDashboardProvider,
       ];
     } else if (isExecutive) {
       watchedProviders = [
-        warehouseDashboardProvider,
-        warehouseReconciliationSummaryProvider,
+        reconciliationCountsProvider(ReconciliationPeriodFilter.all),
+        reconciliationCountsProvider(ReconciliationPeriodFilter.today),
       ];
     } else {
       watchedProviders = [dashboardControllerProvider, currentUserProvider];
@@ -344,7 +345,7 @@ class _SecurityDashboard extends ConsumerWidget {
                 },
               ),
               const SizedBox(height: 24),
-              _TatCard(metrics: metrics),
+              _TatCard(gateTat: metrics.gateTat, dockTat: metrics.dockTat),
               const SizedBox(height: 32),
               _buildActivityChart(context, metrics, isMob),
               const SizedBox(height: 32),
@@ -440,13 +441,14 @@ class _ExecutiveDashboard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final metrics = ref.watch(warehouseDashboardProvider);
-    final recSummary = ref.watch(warehouseReconciliationSummaryProvider);
+    const all = ReconciliationPeriodFilter.all;
+    const today = ReconciliationPeriodFilter.today;
+    final counts = ref.watch(reconciliationCountsProvider(all));
+    final countsToday = ref.watch(reconciliationCountsProvider(today));
 
-    return metrics.when(
+    return counts.when(
       loading: () => ListView(
-        padding:
-            EdgeInsets.symmetric(horizontal: isMob ? 16 : 24, vertical: 16),
+        padding: _pagePadding(isMob),
         children: const [
           SkeletonLoader(width: 220, height: 28),
           SizedBox(height: 16),
@@ -460,13 +462,12 @@ class _ExecutiveDashboard extends ConsumerWidget {
         return RefreshIndicator(
           onRefresh: () async {
             await Future.wait([
-              ref.refresh(warehouseDashboardProvider.future),
-              ref.refresh(warehouseReconciliationSummaryProvider.future),
+              ref.refresh(reconciliationCountsProvider(all).future),
+              ref.refresh(reconciliationCountsProvider(today).future),
             ]);
           },
           child: ListView(
-          padding:
-              EdgeInsets.symmetric(horizontal: isMob ? 16 : 24, vertical: 16),
+          padding: _pagePadding(isMob),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             SectionHeader(
@@ -484,14 +485,14 @@ class _ExecutiveDashboard extends ConsumerWidget {
               children: [
                 _StatCard(
                   title: 'Pending GRNs',
-                  value: data.pendingGrnCount.toString(),
+                  value: data.byStatus.pendingGrn.toString(),
                   icon: Icons.pending_actions,
                   color: Colors.orange,
                   width: isMob ? double.infinity : 220,
                 ),
                 _StatCard(
                   title: "Today's Entries",
-                  value: data.todaysEntries.toString(),
+                  value: countsToday.valueOrNull?.entries.toString() ?? '–',
                   icon: Icons.local_shipping,
                   color: Colors.indigo,
                   width: isMob ? double.infinity : 220,
@@ -507,7 +508,7 @@ class _ExecutiveDashboard extends ConsumerWidget {
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            _buildReconciliationSection(context, recSummary, isMob),
+            _buildReconciliationSection(context, countsToday, isMob),
           ],
           ),
         );
@@ -517,7 +518,7 @@ class _ExecutiveDashboard extends ConsumerWidget {
 
   Widget _buildReconciliationSection(
     BuildContext context,
-    AsyncValue<WarehouseReconciliationSummary> summary,
+    AsyncValue<ReconciliationCounts> summary,
     bool isMob,
   ) {
     return summary.when(
@@ -532,21 +533,21 @@ class _ExecutiveDashboard extends ConsumerWidget {
         children: [
           _StatCard(
             title: 'Matched',
-            value: data.matched.toString(),
+            value: data.byStatus.matched.toString(),
             icon: Icons.check_circle,
             color: Colors.green,
             width: isMob ? double.infinity : 180,
           ),
           _StatCard(
             title: 'Pending',
-            value: data.pending.toString(),
+            value: data.byStatus.pendingGrn.toString(),
             icon: Icons.hourglass_bottom,
             color: Colors.orange,
             width: isMob ? double.infinity : 180,
           ),
           _StatCard(
             title: 'Exception',
-            value: data.exception.toString(),
+            value: data.openExceptions.toString(),
             icon: Icons.error,
             color: Colors.red,
             width: isMob ? double.infinity : 180,
@@ -564,52 +565,26 @@ class _ManagerDashboard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final summary = ref.watch(warehouseManagerDashboardSummaryProvider);
-    final kpis = ref.watch(warehouseManagerAdminKpiProvider);
+    final numbers = ref.watch(managerDashboardProvider);
     final reconciliationOverview = ref.watch(reconciliationDashboardProvider);
-
-    final isInitialLoad = (summary.isLoading && !summary.hasValue) ||
-        (kpis.isLoading && !kpis.hasValue) ||
-        (reconciliationOverview.isLoading && !reconciliationOverview.hasValue);
-
-    if (isInitialLoad) {
-      return ListView(
-        padding:
-            EdgeInsets.symmetric(horizontal: isMob ? 16 : 24, vertical: 16),
-        children: const [
-          SkeletonLoader(width: 220, height: 28),
-          SizedBox(height: 16),
-          SkeletonLoader(width: double.infinity, height: 120),
-          SizedBox(height: 16),
-          SkeletonLoader(width: double.infinity, height: 120),
-          SizedBox(height: 16),
-          SkeletonLoader(width: double.infinity, height: 220),
-        ],
-      );
-    }
-
-    final summaryData = summary.valueOrNull;
 
     return RefreshIndicator(
       onRefresh: () async {
         await Future.wait([
-          ref.refresh(warehouseManagerDashboardSummaryProvider.future),
-          ref.refresh(warehouseManagerAdminKpiProvider.future),
+          ref.refresh(managerDashboardProvider.future),
           ref.refresh(reconciliationDashboardProvider.future),
         ]);
       },
       child: ListView(
-      padding: EdgeInsets.symmetric(horizontal: isMob ? 16 : 24, vertical: 16),
+      padding: _pagePadding(isMob),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
         const SectionHeader(title: 'Overview', padding: EdgeInsets.only(bottom: 12)),
-        if (kpis.hasError)
-          _ErrorBanner(message: 'Failed to load KPIs: ${kpis.error}'),
-        kpis.when(
+        numbers.when(
           loading: () =>
               const SkeletonLoader(width: double.infinity, height: 140),
-          error: (_, __) => const SizedBox.shrink(),
-          data: (metrics) => _KpiSection(metrics: metrics, isMob: isMob),
+          error: (e, _) => _ErrorBanner(message: 'Failed to load: $e'),
+          data: (d) => _KpiSection(numbers: d, isMob: isMob),
         ),
         const SizedBox(height: 24),
         _ReconciliationOverviewSection(
@@ -618,8 +593,8 @@ class _ManagerDashboard extends ConsumerWidget {
         ),
         const SizedBox(height: 24),
         SectionHeader(
-          title: 'Approval Overview',
-          subtitle: 'Review reconciled entries and finalize the workflow.',
+          title: 'Exceptions',
+          subtitle: 'Of all entries. Review and resolve them in Reconciliation.',
           trailing: TextButton.icon(
             onPressed: () => context.go('/app/reconciliation'),
             icon: const Icon(Icons.rule_folder),
@@ -627,43 +602,43 @@ class _ManagerDashboard extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        if (summary.hasError)
-          _ErrorBanner(message: 'Failed to load approvals: ${summary.error}'),
-        if (summary.isLoading)
-          const SkeletonLoader(width: double.infinity, height: 120)
-        else if (summaryData != null)
-          Wrap(
+        numbers.maybeWhen(
+          data: (d) => Wrap(
             spacing: 16,
             runSpacing: 16,
             children: [
               _StatCard(
-                title: 'Pending Approval',
-                value: summaryData.pendingApproval.toString(),
-                icon: Icons.pending_actions,
-                color: Colors.orange,
-                width: isMob ? double.infinity : 220,
-              ),
-              _StatCard(
-                title: 'Exceptions',
-                value: summaryData.exceptions.toString(),
+                title: 'Open exceptions',
+                value: _shown(d.openExceptions),
                 icon: Icons.error_outline,
                 color: Colors.red,
                 width: isMob ? double.infinity : 220,
               ),
               _StatCard(
-                title: 'Approved Today',
-                value: summaryData.approvedToday.toString(),
+                title: 'Resolved today',
+                value: _shown(d.resolvedToday),
                 icon: Icons.verified,
                 color: Colors.blue,
                 width: isMob ? double.infinity : 220,
               ),
             ],
           ),
+          orElse: () =>
+              const SkeletonLoader(width: double.infinity, height: 120),
+        ),
       ],
       ),
     );
   }
 }
+
+/// On a phone the menu lies over the end of the page.
+EdgeInsets _pagePadding(bool isMob) => isMob
+    ? const EdgeInsets.fromLTRB(16, 16, 16, 110)
+    : const EdgeInsets.symmetric(horizontal: 24, vertical: 16);
+
+/// A count, or a dash when the server did not say.
+String _shown(int? count) => count?.toString() ?? '–';
 
 class _ReconciliationOverviewSection extends StatelessWidget {
   const _ReconciliationOverviewSection({
@@ -680,8 +655,8 @@ class _ReconciliationOverviewSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(
-          title: 'Reconciliation Overview',
-          subtitle: 'Track key mismatch and missing GRN exceptions quickly.',
+          title: "Reconciliation of today's entries",
+          subtitle: 'What came in today and is not matched with a GRN yet.',
         ),
         const SizedBox(height: 12),
         data.when(
@@ -763,7 +738,7 @@ class _ReconciliationSummaryCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final cards = <Widget>[
       _StatCard(
-        title: 'Total Exceptions',
+        title: 'Not matched',
         value: summary.totalExceptions.toString(),
         icon: Icons.warning_amber_outlined,
         color: Colors.red,
@@ -1025,21 +1000,28 @@ String _formatRecoDate(DateTime? date) {
 }
 
 class _KpiSection extends StatelessWidget {
-  const _KpiSection({required this.metrics, required this.isMob});
+  const _KpiSection({required this.numbers, required this.isMob});
 
-  final DashboardMetrics metrics;
+  final ManagerDashboard numbers;
   final bool isMob;
 
   @override
   Widget build(BuildContext context) {
     // One strip of numbers instead of 7 tall tiles. Each says what it
     // counts; the exception counts move to "Needs attention" below.
+    final upload = numbers.lastGrnUpload;
     final stats = <_Stat>[
-      _Stat('Gate entries today', '${metrics.totalGateEntriesToday}',
-          'this month ${metrics.totalGateEntriesMonth}'),
-      _Stat('Gate In', '${metrics.gateInCount}', 'not gated out yet'),
-      _Stat('Gate Out', '${metrics.gateOutCount}', null),
-      _Stat('GRN posted', '${metrics.totalGrnPosted}', null),
+      _Stat('Gate entries today', _shown(numbers.entriesToday),
+          'this month ${_shown(numbers.entriesThisMonth)}'),
+      _Stat('Gate In', _shown(numbers.notGatedOut), 'not gated out yet'),
+      _Stat('Gate Out', _shown(numbers.gatedOutToday), 'today'),
+      _Stat(
+          'GRN posted',
+          _shown(numbers.grnsThisMonth),
+          upload == null
+              ? 'this month'
+              : 'this month, last upload '
+                  '${AppDates.day.format(upload.toLocal())}'),
     ];
 
     return Column(
@@ -1047,19 +1029,19 @@ class _KpiSection extends StatelessWidget {
       children: [
         _StatStrip(stats: stats, isMob: isMob),
         const SizedBox(height: 16),
-        _NeedsAttention(metrics: metrics),
+        _NeedsAttention(numbers: numbers),
         const SizedBox(height: 16),
         if (isMob) ...[
-          _TatCard(metrics: metrics),
+          _TatCard(gateTat: numbers.gateTat, dockTat: numbers.dockTat),
           const SizedBox(height: 16),
-          _AgingCard(metrics: metrics),
+          _AgingCard(numbers: numbers),
         ] else
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _TatCard(metrics: metrics)),
+              Expanded(child: _TatCard(gateTat: numbers.gateTat, dockTat: numbers.dockTat)),
               const SizedBox(width: 16),
-              Expanded(child: _AgingCard(metrics: metrics)),
+              Expanded(child: _AgingCard(numbers: numbers)),
             ],
           ),
       ],
@@ -1444,16 +1426,15 @@ class _OverdueGateOutAlertState extends ConsumerState<_OverdueGateOutAlert> {
 }
 
 class _TatCard extends StatelessWidget {
-  const _TatCard({required this.metrics});
+  const _TatCard({required this.gateTat, required this.dockTat});
 
-  final DashboardMetrics metrics;
+  final double gateTat;
+  final double dockTat;
 
   @override
   Widget build(BuildContext context) {
-    final vtatValue =
-        metrics.gateTat > 0 ? formatMinutes(metrics.gateTat) : 'N/A';
-    final didoValue =
-        metrics.dockTat > 0 ? formatMinutes(metrics.dockTat) : 'N/A';
+    final vtatValue = gateTat > 0 ? formatMinutes(gateTat) : 'N/A';
+    final didoValue = dockTat > 0 ? formatMinutes(dockTat) : 'N/A';
 
     return Card(
       elevation: 0,
@@ -1472,7 +1453,7 @@ class _TatCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Turnaround Time (TAT)',
+              'Turnaround Time (TAT), last 30 days',
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -1502,9 +1483,9 @@ class _TatCard extends StatelessWidget {
 }
 
 class _AgingCard extends StatelessWidget {
-  const _AgingCard({required this.metrics});
+  const _AgingCard({required this.numbers});
 
-  final DashboardMetrics metrics;
+  final ManagerDashboard numbers;
 
   @override
   Widget build(BuildContext context) {
@@ -1533,13 +1514,13 @@ class _AgingCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _infoRow(context, Icons.date_range, Colors.green, '0-1 Day',
-                '${metrics.pendingGrnAging0To1}'),
+                _shown(numbers.pending0To1)),
             const SizedBox(height: 16),
             _infoRow(context, Icons.date_range, Colors.orange, '2-3 Days',
-                '${metrics.pendingGrnAging2To3}'),
+                _shown(numbers.pending2To3)),
             const SizedBox(height: 16),
             _infoRow(context, Icons.date_range, Colors.red, '> 3 Days',
-                '${metrics.pendingGrnAgingMoreThan3}'),
+                _shown(numbers.pendingMoreThan3)),
           ],
         ),
       ),
@@ -1768,32 +1749,36 @@ class _StatStrip extends StatelessWidget {
 
 /// What someone should act on now, biggest first; each opens Reconciliation.
 class _NeedsAttention extends StatelessWidget {
-  const _NeedsAttention({required this.metrics});
+  const _NeedsAttention({required this.numbers});
 
-  final DashboardMetrics metrics;
+  final ManagerDashboard numbers;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final items = <(String, String, int)>[
-      if (metrics.pendingGrnAgingMoreThan3 > 0)
-        ('Pending GRN older than 3 days', 'Post the GRN in SAP and upload it',
-            metrics.pendingGrnAgingMoreThan3),
-      if (metrics.quantityMismatchCases > 0)
-        ('Quantity mismatch', 'Gate quantity and GRN quantity differ',
-            metrics.quantityMismatchCases),
-      if (metrics.duplicateGrnCases > 0)
-        ('Duplicate GRN', 'The same GRN was posted more than once',
-            metrics.duplicateGrnCases),
-      if (metrics.pendingGrnCount > 0)
+      for (final (title, hint, count) in [
         ('Pending GRN', 'Gate entries still waiting for a GRN',
-            metrics.pendingGrnCount),
-    ];
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+            numbers.pendingGrn),
+        ('Pending GRN older than 3 days', 'Post the GRN in SAP and upload it',
+            numbers.pendingMoreThan3),
+        ('GRN not posted', 'The invoice is not in the uploaded GRNs',
+            numbers.grnNotPosted),
+        ('PO, material or invoice date differs',
+            'Gate entry and GRN do not agree', numbers.poMaterialMismatch),
+        ('Quantity mismatch', 'Gate quantity and GRN quantity differ',
+            numbers.quantityMismatch),
+        ('Duplicate GRN', 'The same GRN was posted more than once',
+            numbers.duplicateGrn),
+      ])
+        if (count != null && count > 0) (title, hint, count),
+    ]..sort((a, b) => b.$3.compareTo(a.$3));
+    return Material(
+      color: theme.colorScheme.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

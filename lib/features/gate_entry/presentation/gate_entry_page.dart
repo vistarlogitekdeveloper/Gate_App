@@ -21,19 +21,15 @@ import 'controllers/gate_entry_controller.dart';
 import 'count_sheets_page.dart';
 import 'gate_entry_detail_page.dart';
 import 'gate_entry_form_page.dart';
+import 'pending_grn_view.dart';
 import 'scan_dc.dart';
 
-import '../../warehouse/domain/models/warehouse_gate_entry.dart';
-import '../../warehouse/presentation/controllers/warehouse_providers.dart';
-import '../../../core/ui/widgets/section_header.dart';
-import '../../../core/ui/widgets/status_chip.dart';
 import '../../../core/ui/formatters.dart';
 import '../../../core/ui/widgets/count_filter_chips.dart';
 
 // Shared DateFormat instances — constructing DateFormat per row in
 // itemBuilders and inside .where() loops was costing ~10-40µs/row.
 final DateFormat _kCompactTimestamp = AppDates.full;
-final DateFormat _kBulletTimestamp = AppDates.full;
 
 class GateEntryPage extends ConsumerWidget {
   const GateEntryPage({super.key});
@@ -45,7 +41,7 @@ class GateEntryPage extends ConsumerWidget {
     
     // For exec, show the pending GRN view. Otherwise show the standard operations view.
     if (role == UserRole.warehouseExecutive) {
-      return const _WarehouseGateEntryView();
+      return const PendingGrnView();
     }
     return const _GateEntrySecurityView();
   }
@@ -1431,250 +1427,5 @@ class _MobileEntryCard extends StatelessWidget {
         child: Text(label),
       ),
     );
-  }
-}
-
-
-
-// ---------------------------------------------------------------------------
-// WAREHOUSE ENTRY VIEW (merged from warehouse_gate_entry_list_page.dart)
-// ---------------------------------------------------------------------------
-
-class _WarehouseGateEntryView extends ConsumerWidget {
-  const _WarehouseGateEntryView();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final entries = ref.watch(warehouseGateEntriesProvider);
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    final isManager =
-        role == UserRole.warehouseManager || role == UserRole.whMgr;
-    final isMob = isMobile(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(isManager ? 'Gate Entries' : 'Pending GRNs'),
-        actions: [
-          // Count sheets: one per vehicle, with all of its invoices.
-          isMobile(context)
-              ? IconButton(
-                  tooltip: 'Count Sheets',
-                  icon: const Icon(Icons.fact_check_outlined),
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const CountSheetsPage())),
-                )
-              : TextButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const CountSheetsPage())),
-                  icon: const Icon(Icons.fact_check_outlined, size: 20),
-                  label: const Text('Count Sheets'),
-                ),
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref.refresh(warehouseGateEntriesProvider.future),
-          ),
-          const LogoutAction(),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: entries.when(
-        loading: () => ListView(
-          padding: const EdgeInsets.all(24),
-          children: const [
-            SkeletonLoader(width: 260, height: 32),
-            SizedBox(height: 16),
-            SkeletonLoader(width: double.infinity, height: 120),
-            SizedBox(height: 12),
-            SkeletonLoader(width: double.infinity, height: 120),
-          ],
-        ),
-        error: (e, _) => Center(child: Text('Failed to load entries: $e')),
-        data: (data) {
-          if (data.isEmpty) {
-            return Center(
-              child:
-                  Text(isManager ? 'No gate entries found' : 'No pending GRNs'),
-            );
-          }
-
-          return RefreshIndicator(
-            onRefresh: () => ref.refresh(warehouseGateEntriesProvider.future),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: isMob ? 16 : 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SectionHeader(
-                    title: isManager
-                        ? 'Warehouse Gate Entries'
-                        : 'Gate Entries Pending GRN',
-                    subtitle: isManager
-                        ? 'Tap an entry to inspect details and approve or close it.'
-                        : 'Tap an entry to inspect details and create GRN.',
-                    trailing: isMob
-                        ? null
-                        : Text(
-                            'Total: ${data.length}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelLarge
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: isMob
-                        ? _buildMobileList(data)
-                        : _buildDesktopTable(context, data),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildMobileList(List<WarehouseGateEntrySummary> entries) {
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: entries.length,
-      itemBuilder: (context, index) {
-        final entry = entries[index];
-        return InkWell(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => GateEntryDetailPage(entryId: entry.id),
-              ),
-            );
-          },
-          child: Card(
-            elevation: 0,
-            margin: const EdgeInsets.only(bottom: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: Theme.of(context)
-                    .colorScheme
-                    .outlineVariant
-                    .withValues(alpha: 0.5),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          entry.gateEntryNo,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                      StatusChip(
-                        label: entry.statusLabel,
-                        color: _statusColor(entry.statusLabel),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text('Vendor: ${entry.vendorName}'),
-                  const SizedBox(height: 8),
-                  Text('Vehicle: ${entry.vehicleNo}'),
-                  const SizedBox(height: 8),
-                  Text(
-                    'PO: ${entry.poNumber.isEmpty ? 'N/A' : entry.poNumber}',
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Date: ${entry.entryTime != null ? _kBulletTimestamp.format(entry.entryTime!) : 'N/A'}',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildDesktopTable(
-    BuildContext context,
-    List<WarehouseGateEntrySummary> entries,
-  ) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: Theme.of(context)
-              .colorScheme
-              .outlineVariant
-              .withValues(alpha: 0.5),
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: DataTable2(
-          columnSpacing: 12,
-          horizontalMargin: 24,
-          minWidth: 800,
-          columns: const [
-            DataColumn2(label: Text('Gate Entry No'), size: ColumnSize.M),
-            DataColumn2(label: Text('Vendor'), size: ColumnSize.L),
-            DataColumn2(label: Text('Vehicle'), size: ColumnSize.M),
-            DataColumn2(label: Text('Date'), size: ColumnSize.M),
-            DataColumn2(label: Text('Status'), size: ColumnSize.S),
-          ],
-          rows: entries.map((entry) {
-            return DataRow(
-              onSelectChanged: (_) {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        GateEntryDetailPage(entryId: entry.id),
-                  ),
-                );
-              },
-              cells: [
-                DataCell(Text(entry.gateEntryNo)),
-                DataCell(Text(entry.vendorName)),
-                DataCell(Text(entry.vehicleNo)),
-                DataCell(Text(
-                  entry.entryTime != null
-                      ? _kBulletTimestamp.format(entry.entryTime!)
-                      : 'N/A',
-                )),
-                DataCell(
-                  StatusChip(
-                    label: entry.statusLabel,
-                    color: _statusColor(entry.statusLabel),
-                  ),
-                ),
-              ],
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-
-  Color _statusColor(String status) {
-    final normalized = status.toLowerCase();
-    if (normalized.contains('closed')) return Colors.grey;
-    if (normalized.contains('approved')) return Colors.green;
-    if (normalized.contains('verified')) return Colors.blue;
-    return Colors.orange;
   }
 }

@@ -58,10 +58,8 @@ class GrnUploadNotifier extends Notifier<GrnUploadState> {
 
       // Invalidate relevant providers to refresh UI
       ref.invalidate(dashboardControllerProvider);
-      ref.invalidate(warehouseDashboardProvider);
-      ref.invalidate(warehouseReconciliationSummaryProvider);
-      ref.invalidate(warehouseManagerReconciliationsProvider);
-      ref.invalidate(warehouseManagerDashboardSummaryProvider);
+      ref.invalidate(reconciliationCountsProvider);
+      ref.invalidate(managerDashboardProvider);
       ref.invalidate(reconciliationDashboardProvider);
 
       _postAuditLog();

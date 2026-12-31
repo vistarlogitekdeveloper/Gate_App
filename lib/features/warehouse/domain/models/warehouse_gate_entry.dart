@@ -114,7 +114,6 @@ class WarehouseGateEntryDetail {
   final String transporterName;
   final String driverContactNo;
   final String statusLabel;
-  final String grnStatus;
   final String poNumber;
   final String remarks;
   final bool isVerified;
@@ -140,7 +139,6 @@ class WarehouseGateEntryDetail {
     required this.transporterName,
     required this.driverContactNo,
     required this.statusLabel,
-    required this.grnStatus,
     required this.poNumber,
     required this.remarks,
     required this.isVerified,
@@ -185,8 +183,6 @@ class WarehouseGateEntryDetail {
               .toString(),
       statusLabel:
           (json['statusLabel'] ?? json['status'] ?? 'Pending').toString(),
-      grnStatus:
-          (json['grnStatus'] ?? json['grn_status'] ?? 'PENDING').toString(),
       poNumber: _resolvePoNumber(json, itemsRaw),
       remarks: (json['remarks'] ?? json['remark'] ?? '').toString(),
       isVerified: _resolveIsVerified(json),
@@ -208,9 +204,6 @@ class WarehouseGateEntryDetail {
     );
   }
 
-  bool get canEdit => grnStatus.toLowerCase() != 'completed';
-  bool get canCreateGrn =>
-      grnStatus.toLowerCase() != 'completed' && isVerified;
   bool get isApproved => _statusContains(statusLabel, 'approved');
   bool get isClosed => _statusContains(statusLabel, 'closed');
 

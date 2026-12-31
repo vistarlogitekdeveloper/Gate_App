@@ -2,16 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/permissions.dart';
-import '../../../core/ui/widgets/loading_overlay.dart';
 import '../../../core/ui/widgets/section_header.dart';
 import '../../../core/ui/widgets/skeleton_loader.dart';
-import 'controllers/reco_exception_detail_controller.dart';
-import '../domain/entities/reco_exception.dart';
-import '../../../core/auth/session_controller.dart';
-import '../../../core/auth/session_state.dart';
-import '../../../core/auth/user_role.dart';
 import '../../../core/ui/widgets/logout_action.dart';
-import 'controllers/reco_list_controller.dart';
 
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/status_chip.dart';
@@ -19,201 +12,14 @@ import '../../warehouse/domain/models/warehouse_gate_entry.dart';
 import '../../warehouse/domain/models/warehouse_reconciliation.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
 import '../../../core/ui/formatters.dart';
+import 'resolve_exception.dart';
 
+/// One reconciled gate entry: what was entered at the gate, what the GRN says,
+/// and Resolve for who may.
 class RecoExceptionDetailPage extends ConsumerWidget {
-  final String? exceptionId;
-  final WarehouseReconciliationRecord? record;
+  const RecoExceptionDetailPage({super.key, required this.record});
 
-  const RecoExceptionDetailPage({super.key, this.exceptionId, this.record});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    
-    if (role.isAdminOrWarehouseManager) {
-      if (record == null) return const Scaffold(body: Center(child: Text('Record required for Admin/Manager view')));
-      return _WarehouseReconciliationDetailView(record: record!);
-    }
-    
-    if (exceptionId == null) return const Scaffold(body: Center(child: Text('Exception ID required for Security view')));
-    return _RecoExceptionDetailSecurityView(exceptionId: exceptionId!);
-  }
-}
-
-class _RecoExceptionDetailSecurityView extends ConsumerWidget {
-  final String exceptionId;
-
-  const _RecoExceptionDetailSecurityView({required this.exceptionId});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detailAsync = ref.watch(recoExceptionDetailProvider(exceptionId));
-    final isResolving = ref.watch(recoListControllerProvider).isLoading;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Exception Details'),
-        actions: const [
-          LogoutAction(),
-          SizedBox(width: 8),
-        ],
-      ),
-      body: LoadingOverlay(
-        isLoading: isResolving,
-        message: 'Resolving exception...',
-        child: detailAsync.when(
-          data: (exception) => _buildContent(context, ref, exception),
-          loading: () => ListView(
-            padding: const EdgeInsets.all(24),
-            children: const [
-              SkeletonLoader(width: 200, height: 28),
-              SizedBox(height: 16),
-              SkeletonLoader(width: double.infinity, height: 180),
-            ],
-          ),
-          error: (err, _) => Center(child: Text('Error: $err')),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildContent(BuildContext context, WidgetRef ref, RecoException exc) {
-    final canResolve = ref.watch(permissionsProvider).can('reconciliation.resolve');
-
-    final createdAt =
-        AppDates.full.format(exc.createdAt.toLocal());
-    final parsedResolvedAt = DateTime.tryParse(exc.resolvedAt ?? '');
-    final resolvedAt = parsedResolvedAt != null
-        ? AppDates.full.format(parsedResolvedAt.toLocal())
-        : 'Not resolved';
-
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        SectionHeader(
-          title: 'Exception ${exc.id}',
-          subtitle: 'Gate Entry No: ${exc.gateEntryId}',
-        ),
-        Card(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: Theme.of(context)
-                  .colorScheme
-                  .outlineVariant
-                  .withValues(alpha: 0.5),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _infoRow('Status', exc.status),
-                const SizedBox(height: 12),
-                _infoRow('Matched GRN', exc.poNumber),
-                const SizedBox(height: 12),
-                _infoRow('Reconciled At', createdAt),
-                const SizedBox(height: 12),
-                _infoRow('Resolved At', resolvedAt),
-                const SizedBox(height: 16),
-                Text(
-                  'Description',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(exc.description),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        if (canResolve && parsedResolvedAt == null)
-          FilledButton.icon(
-            onPressed: () async {
-              final notes = await _showResolveDialog(context);
-              if (notes == null) return;
-              await ref
-                  .read(recoListControllerProvider.notifier)
-                  .resolveException(exc.id, notes);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Exception resolved'),
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: Colors.green,
-                  ),
-                );
-                Navigator.of(context).pop();
-              }
-            },
-            icon: const Icon(Icons.check_circle_outline),
-            label: const Text('Resolve Exception'),
-          ),
-      ],
-    );
-  }
-
-  Widget _infoRow(String label, String value) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 120,
-          child: Text(
-            label,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-        Expanded(child: Text(value)),
-      ],
-    );
-  }
-
-  Future<String?> _showResolveDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Resolve Exception'),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Resolution Notes',
-            hintText: 'Provide resolution details',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('Resolve'),
-          ),
-        ],
-      ),
-    );
-    return result != null && result.isNotEmpty ? result : null;
-  }
-}
-
-
-
-// ---------------------------------------------------------------------------
-// WAREHOUSE RECO DETAIL VIEW (merged from warehouse_reconciliation_detail_page.dart)
-// ---------------------------------------------------------------------------
-
-class _WarehouseReconciliationDetailView extends ConsumerWidget {
   final WarehouseReconciliationRecord record;
-
-  const _WarehouseReconciliationDetailView({required this.record});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -224,8 +30,30 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
       warehouseGateEntryDetailProvider(record.gateEntryId ?? ''),
     );
     final isMob = isMobile(context);
+    final mayResolve = record.isException &&
+        record.canResolve &&
+        ref.watch(permissionsProvider).can('reconciliation.resolve');
 
     return Scaffold(
+      // At hand however long the page is.
+      bottomNavigationBar: mayResolve
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    final resolved =
+                        await resolveException(context, ref, record);
+                    if (resolved && context.mounted) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: const Text('Resolve exception'),
+                ),
+              ),
+            )
+          : null,
       appBar: AppBar(
         title: const Text('Reconciliation Detail'),
         actions: const [
@@ -254,7 +82,7 @@ class _WarehouseReconciliationDetailView extends ConsumerWidget {
                     ? record.gateEntryNo!
                     : entry.gateEntryNo,
                 subtitle:
-                    'Status: ${record.displayStatus} | ${record.date != null ? AppDates.full.format(record.date!) : 'No date'}',
+                    'Status: ${record.displayStatus} | ${record.date != null ? AppDates.full.format(record.date!.toLocal()) : 'No date'}',
                 trailing: _statusChip(record),
               ),
               // Everything captured by gate security at entry-creation time.

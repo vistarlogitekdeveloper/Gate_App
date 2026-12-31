@@ -14,11 +14,9 @@ abstract class WarehouseRepository {
   Future<void> closeGateEntry(String id);
   Future<String?> getAttachmentUrl(String id, String attachmentId);
   Future<void> createGrn(WarehouseGrnRequest request);
-  Future<List<WarehouseReconciliationRecord>> getReconciliations({
-    DateTime? dateFrom,
-    DateTime? dateTo,
-    ReconciliationPeriodFilter? filter,
-  });
+  /// The server's counts over every entry of [filter]'s period.
+  Future<ReconciliationCounts> getReconciliationCounts(
+      ReconciliationPeriodFilter filter);
   Future<void> approveReconciliation(
     String id,
     WarehouseReconciliationActionRequest request,

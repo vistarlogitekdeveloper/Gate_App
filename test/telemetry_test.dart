@@ -37,7 +37,6 @@ void main() {
     expect(Telemetry.actionFor('POST', '/gate-entries/$uuid/approve'), 'gate_entry_approved');
     expect(Telemetry.actionFor('POST', '/gate-entries/$uuid/close'), 'gate_entry_closed');
     expect(Telemetry.actionFor('POST', '/gate-entries/$uuid/grn-exempt'), 'grn_exemption_changed');
-    expect(Telemetry.actionFor('POST', '/grn'), 'grn_created');
     expect(Telemetry.actionFor('POST', '/reconciliations/$uuid/approve'), 'reconciliation_approved');
     expect(Telemetry.actionFor('POST', '/reconciliations/$uuid/close'), 'reconciliation_closed');
     expect(Telemetry.actionFor('POST', '/reconciliation/exceptions/$uuid/resolve'), 'reco_exception_resolved');
