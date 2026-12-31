@@ -35,6 +35,7 @@ class WarehouseReconciliationRecord {
   final String challanNo;
   final String vendorName;
   final String vendorCode;
+  final String vehicleNo;
   final DateTime? gateTimestamp;
   final String gateStatus;
   final String status;
@@ -94,6 +95,7 @@ class WarehouseReconciliationRecord {
     required this.challanNo,
     required this.vendorName,
     required this.vendorCode,
+    this.vehicleNo = '',
     required this.gateTimestamp,
     required this.gateStatus,
     required this.status,
@@ -138,6 +140,7 @@ class WarehouseReconciliationRecord {
       challanNo: (json['challanNo'] ?? '').toString(),
       vendorName: (json['vendorName'] ?? '').toString(),
       vendorCode: (json['vendorCode'] ?? '').toString(),
+      vehicleNo: (json['vehicleNo'] ?? '').toString(),
       gateTimestamp: _readDate(json['gateTimestamp']),
       gateStatus: (json['gateStatus'] ?? '').toString(),
       status: statusCode,

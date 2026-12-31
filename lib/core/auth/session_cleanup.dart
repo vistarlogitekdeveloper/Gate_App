@@ -6,7 +6,6 @@ import '../../features/auth/domain/usecases/get_current_user_usecase.dart';
 import '../../features/dashboard/presentation/controllers/dashboard_controller.dart';
 import '../../features/gate_entry/presentation/controllers/gate_entry_controller.dart';
 import '../../features/reconciliation/presentation/controllers/import_history_controller.dart';
-import '../../features/reconciliation/presentation/controllers/reco_list_controller.dart';
 import '../../features/reconciliation/presentation/controllers/reconciliation_security_controller.dart';
 import '../../features/sap/presentation/controllers/grn_upload_provider.dart';
 import '../../features/warehouse/presentation/controllers/warehouse_providers.dart';
@@ -17,10 +16,8 @@ void clearOrgScopedState(Ref ref) {
   ref.invalidate(gateEntryControllerProvider);
   ref.invalidate(reconciliationSecurityControllerProvider);
   ref.invalidate(reconciliationFilterProvider);
-  ref.invalidate(recoListControllerProvider);
   ref.invalidate(importHistoryProvider);
   ref.invalidate(grnUploadProvider);
-  ref.invalidate(warehouseGateEntriesProvider);
   ref.invalidate(reconciliationCountsProvider);
   ref.invalidate(warehouseGateEntryVerificationControllerProvider);
   ref.invalidate(warehouseGateEntryManagerActionControllerProvider);

@@ -58,8 +58,8 @@ class WarehouseReconciliationListState {
 
 class WarehouseReconciliationListController
     extends StateNotifier<WarehouseReconciliationListState> {
-  WarehouseReconciliationListController(this.ref)
-      : super(const WarehouseReconciliationListState()) {
+  WarehouseReconciliationListController(this.ref, String? status)
+      : super(WarehouseReconciliationListState(statusFilter: status)) {
     refresh();
   }
 
@@ -69,6 +69,9 @@ class WarehouseReconciliationListController
 
   /// So that a slow answer cannot replace a newer one.
   int _asked = 0;
+
+  /// The same page again.
+  Future<void> reload() => refresh(page: state.pagination?.page ?? 1);
 
   /// The first page of what is asked for, unless [page] says another.
   Future<void> refresh({
@@ -128,9 +131,9 @@ class WarehouseReconciliationListController
   }
 }
 
-/// Read afresh each time the page is opened.
-final warehouseReconciliationListControllerProvider =
-    StateNotifierProvider.autoDispose<WarehouseReconciliationListController,
-        WarehouseReconciliationListState>(
-  (ref) => WarehouseReconciliationListController(ref),
-);
+/// The list of a page that starts with one status (null: all). Read afresh
+/// each time the page is opened.
+final reconciliationListProvider = StateNotifierProvider.autoDispose.family<
+    WarehouseReconciliationListController,
+    WarehouseReconciliationListState,
+    String?>(WarehouseReconciliationListController.new);

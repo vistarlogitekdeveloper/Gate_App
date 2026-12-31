@@ -1,34 +1,28 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:data_table_2/data_table_2.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/auth/permissions.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../../core/auth/session_state.dart';
 import '../../../core/auth/user_role.dart';
 import '../../../core/ui/responsive.dart';
-import '../../../core/ui/widgets/section_header.dart';
-import '../../../core/ui/widgets/status_chip.dart';
 import '../../../core/ui/widgets/logout_action.dart';
-import '../domain/entities/reco_exception.dart';
 import '../domain/reconciliation_period_filter.dart';
-import 'controllers/reco_list_controller.dart';
-import '../domain/usecases/import_sap_grns.dart';
-import 'controllers/import_history_controller.dart';
 import 'reco_exception_detail_page.dart';
+import 'open_exceptions_view.dart';
 import 'reconciliation_security_view.dart';
+import 'widgets/reconciliation_status_chip.dart';
 
 import '../../gate_entry/presentation/gate_entry_detail_page.dart';
 import '../../warehouse/domain/models/warehouse_reconciliation.dart';
 import '../../warehouse/presentation/controllers/warehouse_providers.dart';
 import '../../warehouse/presentation/controllers/warehouse_reconciliation_list_controller.dart';
-import '../../../core/ui/widgets/progress_dialog.dart';
 import '../../../core/ui/widgets/skeleton_loader.dart';
 import '../../../core/ui/formatters.dart';
 import '../../../core/ui/widgets/count_filter_chips.dart';
+import '../../../core/ui/widgets/list_pager.dart';
+import '../../../core/ui/widgets/server_search_field.dart';
 
 // Shared DateFormat instances. Constructing DateFormat is expensive (it
 // parses the pattern + allocates intl symbols), so reusing one instance
@@ -53,523 +47,9 @@ class RecoPage extends ConsumerWidget {
       return const _WarehouseReconciliationView();
     }
     
-    return const _RecoOperationsView();
+    return const OpenExceptionsView();
   }
 }
-
-class _RecoOperationsView extends ConsumerWidget {
-  const _RecoOperationsView();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(recoListControllerProvider);
-    final session = ref.watch(sessionControllerProvider);
-    final role = session is Authenticated ? session.role : null;
-    if (role == UserRole.gateSecurity) {
-      return const ReconciliationSecurityView();
-    }
-    final canImport = ref.watch(permissionsProvider).can('reconciliation.sap_upload');
-    final importHistory = ref.watch(importHistoryProvider);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Reconciliation Exceptions'),
-        actions: [
-          if (canImport)
-            TextButton.icon(
-              onPressed: () => _importSap(context, ref),
-              icon: const Icon(Icons.upload_file),
-              label: const Text('Import SAP GRNs'),
-            ),
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: () =>
-                ref.read(recoListControllerProvider.notifier).refresh(),
-          ),
-          const LogoutAction(),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: state.when(
-        data: (exceptions) {
-          if (exceptions.isEmpty) {
-            return const Center(child: Text('No exceptions to reconcile!'));
-          }
-
-          final isMob = isMobile(context);
-
-          return RefreshIndicator(
-              onRefresh: () async =>
-                  ref.read(recoListControllerProvider.notifier).refresh(),
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SectionHeader(
-                          title: 'Actionable Exceptions',
-                          subtitle:
-                              'Resolve discrepancies between Gate Entries and SAP GRNs.',
-                          trailing: isMob
-                              ? null
-                              : Text('${exceptions.length} Items Pending',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelLarge
-                                      ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .error)),
-                        ),
-                        if (importHistory.isNotEmpty)
-                          _buildImportHistory(context, importHistory),
-                        if (importHistory.isNotEmpty)
-                          const SizedBox(height: 16),
-                        Expanded(
-                            child: isMob
-                                ? _buildMobileList(exceptions, context, ref)
-                                : _buildDesktopTable(exceptions, context, ref)),
-                      ])));
-        },
-        loading: () => _buildListSkeleton(),
-        error: (error, stack) => Center(child: Text('Error: $error')),
-      ),
-    );
-  }
-
-  Widget _buildListSkeleton() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SkeletonLoader(width: 240, height: 24),
-          SizedBox(height: 8),
-          SkeletonLoader(width: 320, height: 16),
-          SizedBox(height: 24),
-          SkeletonLoader(width: double.infinity, height: 72),
-          SizedBox(height: 12),
-          SkeletonLoader(width: double.infinity, height: 72),
-          SizedBox(height: 12),
-          SkeletonLoader(width: double.infinity, height: 72),
-          SizedBox(height: 12),
-          SkeletonLoader(width: double.infinity, height: 72),
-        ],
-      ),
-    );
-  }
-
-  Color _getStatusColor(String status) {
-    final key = status.toLowerCase();
-    if (key == 'resolved' || key == 'matched') {
-      return const Color(0xFF16A34A); // Green
-    }
-    if (key.contains('quantity') && key.contains('mismatch')) {
-      return const Color(0xFFF59E0B); // Amber
-    }
-    if (key.contains('pending') ||
-        key.contains('not_posted') ||
-        key.contains('missing')) {
-      return Colors.grey;
-    }
-    return const Color(0xFFDC2626); // Red (Duplicate, Wrong PO)
-  }
-
-  IconData _getStatusIcon(String status) {
-    final key = status.toLowerCase();
-    if (key == 'resolved' || key == 'matched') {
-      return Icons.check_circle;
-    }
-    if (key.contains('quantity') && key.contains('mismatch')) {
-      return Icons.warning_amber_outlined;
-    }
-    if (key.contains('pending') ||
-        key.contains('not_posted') ||
-        key.contains('missing')) {
-      return Icons.hourglass_empty;
-    }
-    return Icons.error_outline;
-  }
-
-  Future<void> _importSap(BuildContext context, WidgetRef ref) async {
-    final fileResult = await ref.read(importSapGrnsUseCaseProvider).pickFile();
-    if (fileResult == null) return;
-
-    if (!context.mounted) return;
-
-    // Simple confirmation — no date options needed, reconciliation is automatic
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Import GRN Data'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('File: ${fileResult.name}'),
-            const SizedBox(height: 12),
-            const Text(
-              'GRN records will be imported immediately. Reconciliation will run in the background.',
-              style: TextStyle(fontSize: 13),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Import GRNs'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-    if (!context.mounted) return;
-
-    final response = await runWithProgressDialog(
-      context,
-      () => ref.read(importSapGrnsUseCaseProvider).execute(fileResult),
-      label: 'Uploading ${fileResult.name}...',
-    );
-
-    if (!context.mounted) return;
-
-    ref.read(importHistoryProvider.notifier).addItem(
-          ImportHistoryItem(
-            timestamp: DateTime.now(),
-            fileName: fileResult.name,
-            success: response.success,
-            message: response.message.isNotEmpty
-                ? response.message
-                : (response.success ? 'Import completed' : 'Import failed'),
-          ),
-        );
-
-    if (context.mounted) {
-      if (response.success) {
-        final result = response.data;
-        final imported = result?.importedCount ?? result?.processed ?? 0;
-        final msg = imported > 0
-            ? 'Import complete, reconciliation running in background. Imported $imported GRN records.'
-            : 'Import complete, reconciliation running in background.';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(msg),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.green,
-          ),
-        );
-        await ref.read(recoListControllerProvider.notifier).refresh();
-        ref.invalidate(managerDashboardProvider);
-        ref.invalidate(reconciliationDashboardProvider);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(response.message.isNotEmpty
-                ? response.message
-                : 'Import failed'),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<String?> _showResolveDialog(
-      BuildContext context, RecoException exc) async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Resolve Exception'),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Resolution Notes',
-            hintText: 'Provide resolution details',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('Resolve'),
-          ),
-        ],
-      ),
-    );
-    return result != null && result.isNotEmpty ? result : null;
-  }
-
-  Widget _buildMobileList(
-      List<RecoException> exceptions, BuildContext context, WidgetRef ref) {
-    final canResolve = ref.watch(permissionsProvider).can('reconciliation.resolve');
-
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: exceptions.length,
-      itemBuilder: (context, index) {
-        final exc = exceptions[index];
-        final color = _getStatusColor(exc.status);
-        final icon = _getStatusIcon(exc.status);
-
-        return InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => RecoExceptionDetailPage(exceptionId: exc.id),
-                ),
-              );
-            },
-            child: Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .outlineVariant
-                        .withValues(alpha: 0.5)),
-              ),
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Gate Entry No: ${exc.gateEntryId}',
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
-                        StatusChip(label: exc.status, color: color, icon: icon),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text('Matched GRN: ${exc.poNumber}',
-                        style: Theme.of(context).textTheme.bodySmall),
-                    const SizedBox(height: 4),
-                    Text(exc.description,
-                        style: Theme.of(context).textTheme.bodyMedium),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                            _kListDateFormat.format(exc.createdAt),
-                            style: TextStyle(
-                                color: Colors.grey.shade600, fontSize: 12)),
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: color,
-                            side: BorderSide(color: color),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                          ),
-                          onPressed: () async {
-                            if (!canResolve) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text(
-                                          'Access Denied. Mgr required.')));
-                              return;
-                            }
-                            final notes =
-                                await _showResolveDialog(context, exc);
-                            if (notes == null) return;
-                            if (!context.mounted) return;
-                            await runWithProgressDialog(
-                              context,
-                              () => ref
-                                  .read(recoListControllerProvider.notifier)
-                                  .resolveException(exc.id, notes),
-                              label: 'Resolving exception...',
-                            );
-                          },
-                          child: const Text('Resolve'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ));
-      },
-    );
-  }
-
-  Widget _buildDesktopTable(
-      List<RecoException> exceptions, BuildContext context, WidgetRef ref) {
-    final canResolve = ref.watch(permissionsProvider).can('reconciliation.resolve');
-
-    // Materialising thousands of DataRow widgets in one frame was the largest
-    // single jank source on this screen. Use the same 200-row cap the
-    // warehouse reconciliation view already uses; users see a banner when
-    // the data is truncated so they know to filter.
-    const maxDisplayedRows = 200;
-    final visible = exceptions.length > maxDisplayedRows
-        ? exceptions.sublist(0, maxDisplayedRows)
-        : exceptions;
-    final truncated = exceptions.length - visible.length;
-
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-            color: Theme.of(context)
-                .colorScheme
-                .outlineVariant
-                .withValues(alpha: 0.5)),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          children: [
-            if (truncated > 0)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: Text(
-                  'Showing first $maxDisplayedRows of ${exceptions.length}. Apply filters to narrow the list.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            Expanded(
-              child: DataTable2(
-                columnSpacing: 12,
-                horizontalMargin: 24,
-                minWidth: 1000,
-                headingRowHeight: 56,
-                dataRowHeight: 68,
-                columns: const [
-                  DataColumn2(label: Text('Status'), size: ColumnSize.L),
-                  DataColumn2(label: Text('Gate Entry'), size: ColumnSize.S),
-                  DataColumn2(label: Text('Matched GRN'), size: ColumnSize.M),
-                  DataColumn2(label: Text('Description'), size: ColumnSize.L),
-                  DataColumn2(label: Text('Reconciled At'), size: ColumnSize.M),
-                  DataColumn2(label: Text('Action'), size: ColumnSize.S),
-                ],
-                rows: visible.map((RecoException exc) {
-                  final color = _getStatusColor(exc.status);
-                  final icon = _getStatusIcon(exc.status);
-                  return DataRow(
-                    onSelectChanged: (_) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              RecoExceptionDetailPage(exceptionId: exc.id),
-                        ),
-                      );
-                    },
-                    cells: [
-                      DataCell(StatusChip(
-                          label: exc.status, color: color, icon: icon)),
-                      DataCell(Text(exc.gateEntryId,
-                          style: const TextStyle(fontWeight: FontWeight.bold))),
-                      DataCell(Text(exc.poNumber)),
-                      DataCell(Text(exc.description,
-                          maxLines: 2, overflow: TextOverflow.ellipsis)),
-                      DataCell(Text(_kListDateFormat.format(exc.createdAt))),
-                      DataCell(FilledButton.tonal(
-                        style: FilledButton.styleFrom(
-                          foregroundColor:
-                              Theme.of(context).colorScheme.primary,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                        ),
-                        onPressed: () async {
-                          if (!canResolve) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content:
-                                        Text('Access Denied. Mgr Required.')));
-                            return;
-                          }
-                          final notes = await _showResolveDialog(context, exc);
-                          if (notes == null) return;
-                          if (!context.mounted) return;
-                          await runWithProgressDialog(
-                            context,
-                            () => ref
-                                .read(recoListControllerProvider.notifier)
-                                .resolveException(exc.id, notes),
-                            label: 'Resolving exception...',
-                          );
-                        },
-                        child: const Text('Resolve'),
-                      )),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildImportHistory(
-      BuildContext context, List<ImportHistoryItem> history) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-            color: Theme.of(context)
-                .colorScheme
-                .outlineVariant
-                .withValues(alpha: 0.5)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Import History',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            ...history.take(5).map((item) {
-              final time = _kListDateFormat.format(item.timestamp);
-              return ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  item.success ? Icons.check_circle : Icons.error,
-                  color: item.success ? Colors.green : Colors.redAccent,
-                ),
-                title: Text(item.fileName),
-                subtitle: Text('$time - ${item.message}'),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-
-
-
 
 // ---------------------------------------------------------------------------
 // WAREHOUSE RECO VIEW (merged from warehouse_reconciliation_list_page.dart)
@@ -585,49 +65,23 @@ class _WarehouseReconciliationView extends ConsumerStatefulWidget {
 
 class __WarehouseReconciliationViewState
     extends ConsumerState<_WarehouseReconciliationView> {
-  final TextEditingController _searchController = TextEditingController();
   final ScrollController _scroll = ScrollController();
-  Timer? _searchDebounce;
-  bool _isSearching = false;
+
+  static final _provider = reconciliationListProvider(null);
 
   WarehouseReconciliationListController get _list =>
-      ref.read(warehouseReconciliationListControllerProvider.notifier);
+      ref.read(_provider.notifier);
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
-    _searchController.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  void _onSearchChanged(String value) {
-    if (value != _searchController.text) {
-      _searchController.value = TextEditingValue(
-        text: value,
-        selection: TextSelection.collapsed(offset: value.length),
-      );
-    }
-    setState(() => _isSearching = true);
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
-      _runServerSearch(value.trim());
-    });
-  }
-
-  Future<void> _runServerSearch(String text) async {
-    await _list.refresh(search: text);
-    if (mounted) setState(() => _isSearching = false);
-  }
-
   Future<void> _refresh() async {
     ref.invalidate(managerDashboardProvider);
-    await _list.refresh(page: _page);
+    await _list.reload();
   }
-
-  int get _page =>
-      ref.read(warehouseReconciliationListControllerProvider).pagination?.page ??
-      1;
 
   Future<void> _goTo(int page) async {
     await _list.refresh(page: page);
@@ -640,7 +94,7 @@ class __WarehouseReconciliationViewState
     final role = session is Authenticated ? session.role : null;
     final isManager =
         role == UserRole.warehouseManager || role == UserRole.whMgr || role == UserRole.admin;
-    final state = ref.watch(warehouseReconciliationListControllerProvider);
+    final state = ref.watch(_provider);
     final isMob = isMobile(context);
     final isTab = isTablet(context);
 
@@ -710,7 +164,13 @@ class __WarehouseReconciliationViewState
                                 ? _buildMobileList(context, items)
                                 : _buildDesktopTable(context, items, isTab),
                             const SizedBox(height: 12),
-                            _buildPager(context, state),
+                            if (state.pagination != null)
+                              ListPager(
+                                pagination: state.pagination!,
+                                shown: items.length,
+                                isLoading: state.isLoading,
+                                onPage: _goTo,
+                              ),
                           ],
                         ],
                       ),
@@ -751,79 +211,13 @@ class __WarehouseReconciliationViewState
     );
   }
 
-  Widget _buildPager(
-      BuildContext context, WarehouseReconciliationListState state) {
-    final pagination = state.pagination;
-    if (pagination == null) return const SizedBox.shrink();
-    final first = (pagination.page - 1) * pagination.limit + 1;
-    final showing = Text(
-      'Showing $first–${first + state.items.length - 1} of ${pagination.total}',
-      style: Theme.of(context).textTheme.bodyMedium,
-    );
-    final previous = OutlinedButton.icon(
-      onPressed: pagination.hasPrev && !state.isLoading
-          ? () => _goTo(pagination.page - 1)
-          : null,
-      icon: const Icon(Icons.chevron_left),
-      label: const Text('Previous'),
-    );
-    final next = FilledButton.icon(
-      onPressed: pagination.hasNext && !state.isLoading
-          ? () => _goTo(pagination.page + 1)
-          : null,
-      icon: const Icon(Icons.chevron_right),
-      label: const Text('Next'),
-    );
-    if (isMobile(context)) {
-      return Column(children: [
-        showing,
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: previous),
-          const SizedBox(width: 12),
-          Expanded(child: next),
-        ]),
-      ]);
-    }
-    return Row(children: [
-      showing,
-      const Spacer(),
-      previous,
-      const SizedBox(width: 8),
-      next,
-    ]);
-  }
-
   Widget _buildFilters(BuildContext context,
       WarehouseReconciliationListState state, bool isMob) {
     final theme = Theme.of(context);
-    final search = TextField(
-      controller: _searchController,
-      decoration: InputDecoration(
-        hintText: 'Search challan, gate entry no, GRN, reason, status',
-        prefixIcon: const Icon(Icons.search, size: 20),
-        suffixIcon: _isSearching
-            ? const Padding(
-                padding: EdgeInsets.all(12),
-                child: SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            : (_searchController.text.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    tooltip: 'Clear search',
-                    onPressed: () => _onSearchChanged(''),
-                  )
-                : null),
-        isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      onChanged: _onSearchChanged,
+    final search = ServerSearchField(
+      hint: 'Search challan, gate entry no, GRN, vehicle, reason, status',
+      isLoading: state.isLoading,
+      onSearch: (text) => _list.refresh(search: text),
     );
     final period = DropdownButtonFormField<ReconciliationPeriodFilter>(
       initialValue: state.activeFilter,
@@ -935,7 +329,7 @@ class __WarehouseReconciliationViewState
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
-        final color = _statusColor(item);
+        final color = reconciliationStatusColor(item);
         return InkWell(
           onTap: () => _openDetail(context, item),
           child: Card(
@@ -964,7 +358,7 @@ class __WarehouseReconciliationViewState
                           ),
                         ),
                       ),
-                      _statusChip(item),
+                      ReconciliationStatusChip(item),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -1021,7 +415,7 @@ class __WarehouseReconciliationViewState
           borderRadius: BorderRadius.circular(12),
           child: DataTable2(
             // Another page starts at its top.
-            key: ValueKey(_page),
+            key: ValueKey(ref.read(_provider).pagination?.page),
             columnSpacing: isTab ? 10 : 14,
             horizontalMargin: isTab ? 16 : 24,
             minWidth: 1150,
@@ -1048,7 +442,7 @@ class __WarehouseReconciliationViewState
                     _rowDisplayId(item),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   )),
-                  DataCell(_statusChip(item)),
+                  DataCell(ReconciliationStatusChip(item)),
                   DataCell(SizedBox(
                     width: 280,
                     child: Text(
@@ -1135,69 +529,6 @@ class __WarehouseReconciliationViewState
     return item.id;
   }
 
-  Widget _statusChip(WarehouseReconciliationRecord item) {
-    return StatusChip(
-      label: item.displayStatus,
-      color: _statusColor(item),
-      icon: _statusIcon(item),
-    );
-  }
-
-  /// Color mapping for each of the seven backend status keys.
-  ///   matched              → green   (good)
-  ///   pending_grn          → amber   (waiting for SAP GRN — neutral, not bad)
-  ///   pending_gate_entry   → amber   (orphan GRN — same "waiting" tone)
-  ///   grn_not_posted       → red     (past SLA, real exception)
-  ///   quantity_mismatch    → orange  (exception)
-  ///   duplicate_grn        → deep-orange (exception)
-  ///   wrong_po_material    → indigo  (exception, distinct hue)
-  /// Resolved rows show blue regardless of original status.
-  Color _statusColor(WarehouseReconciliationRecord item) {
-    if (item.isResolved) return Colors.blue;
-    switch (item.normalizedStatus) {
-      case 'matched':
-        return Colors.green;
-      case 'pending_grn':
-      case 'pending_gate_entry':
-        return Colors.amber.shade700;
-      case 'grn_not_posted':
-        return Colors.red;
-      case 'quantity_mismatch':
-        return Colors.orange;
-      case 'duplicate_grn':
-        return Colors.deepOrange;
-      case 'wrong_po_material':
-        return Colors.indigo;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  IconData _statusIcon(WarehouseReconciliationRecord item) {
-    if (item.isResolved) return Icons.verified;
-    switch (item.normalizedStatus) {
-      case 'matched':
-        return Icons.check_circle;
-      case 'pending_grn':
-        // Gate entry is waiting for its GRN to be uploaded.
-        return Icons.hourglass_top;
-      case 'pending_gate_entry':
-        // GRN is waiting for a matching gate entry — inverse-arrow icon
-        // visually distinguishes it from the pending_grn case.
-        return Icons.upload_file;
-      case 'grn_not_posted':
-        return Icons.hourglass_empty;
-      case 'quantity_mismatch':
-        return Icons.warning_amber_outlined;
-      case 'duplicate_grn':
-        return Icons.copy_all;
-      case 'wrong_po_material':
-        return Icons.swap_horiz;
-      default:
-        return Icons.error_outline;
-    }
-  }
-
   Widget _buildErrorBanner(BuildContext context, String error) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1212,18 +543,21 @@ class __WarehouseReconciliationViewState
     );
   }
 
-  void _openDetail(BuildContext context, WarehouseReconciliationRecord item) {
+  Future<void> _openDetail(
+      BuildContext context, WarehouseReconciliationRecord item) async {
     // Real reconciliation rows → the reconciliation detail screen.
     // Pending-GRN rows (`gate_<uuid>`) → the gate entry detail screen, since
     //   there's no reconciliation record yet but the gate entry exists.
     // Orphan GRN rows (`orphan_<uuid>`) → an info sheet, since there's no
     //   gate entry to navigate to.
     if (!item.isSyntheticRow) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
           builder: (_) => RecoExceptionDetailPage(record: item),
         ),
       );
+      // It may have been resolved there.
+      if (mounted) await _list.reload();
       return;
     }
 

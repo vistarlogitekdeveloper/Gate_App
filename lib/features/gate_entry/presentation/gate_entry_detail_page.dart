@@ -1296,7 +1296,6 @@ class _WarehouseGateEntryDetailViewState
     if (success) {
       _verifiedLocally = true;
       ref.invalidate(warehouseGateEntryDetailProvider(widget.entryId));
-      ref.invalidate(warehouseGateEntriesProvider);
       ref.invalidate(reconciliationCountsProvider);
       setState(() => isEditing = false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1612,7 +1611,6 @@ class _WarehouseGateEntryDetailViewState
                     ),
                   );
                   if (success == true && context.mounted) {
-                    ref.invalidate(warehouseGateEntriesProvider);
                     ref.invalidate(reconciliationCountsProvider);
                     Navigator.of(context).pop();
                   }

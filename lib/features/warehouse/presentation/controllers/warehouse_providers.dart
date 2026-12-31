@@ -13,12 +13,6 @@ import '../../domain/models/reconciliation_dashboard.dart';
 import '../../domain/warehouse_repository.dart';
 import '../../../reconciliation/domain/reconciliation_period_filter.dart';
 
-final warehouseGateEntriesProvider =
-    FutureProvider.autoDispose<List<WarehouseGateEntrySummary>>((ref) async {
-  final repo = ref.read(warehouseRepositoryProvider);
-  return repo.getGateEntries();
-});
-
 /// What the executive's dashboard counts, by the server over every entry.
 final reconciliationCountsProvider = FutureProvider.autoDispose
     .family<ReconciliationCounts, ReconciliationPeriodFilter>((ref, period) =>
