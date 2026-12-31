@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Caches of tools run with their home folder in here (284 MB were committed)
+.appdata/
+.localappdata/
+.codex_appdata/
+.codex_localappdata/
+.wrangler/
