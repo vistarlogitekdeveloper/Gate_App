@@ -154,7 +154,7 @@ class ReportsRepository {
         challan: challan,
         vendor: vendor,
         po: po,
-      ),
+      )..['includeSummary'] = '0', // The export has no counts.
     );
 
     final success = response['success'] as bool? ?? false;

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_endpoints.dart';
+import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/network/api_response.dart';
 import '../../../../core/network/dio_provider.dart';
 import '../../../../core/network/pagination_model.dart';
@@ -101,7 +102,7 @@ class GateEntryRepositoryImpl implements GateEntryRepository {
             : PaginationModel.fromJson(paginationJson);
         final summaryJson = response['summary'] as Map<String, dynamic>?;
         final summary = summaryJson == null
-            ? const GateEntrySummary()
+            ? null
             : GateEntrySummary.fromJson(summaryJson);
 
         return ApiResponse<GateEntryListResponse>(
@@ -692,6 +693,7 @@ class GateEntryRepositoryImpl implements GateEntryRepository {
       final response = await _apiClient.postRaw(
         '/gate-entries/$id/attachments',
         data: formData,
+        options: fileUpload(),
       );
 
       final success = response['success'] as bool? ?? false;
@@ -739,7 +741,7 @@ class GateEntryRepositoryImpl implements GateEntryRepository {
     } catch (e) {
       return ApiResponse(
         success: false,
-        message: 'Failed to upload attachment',
+        message: e is RefusedException ? e.message : '',
         error: ApiError(message: e.toString()),
       );
     }

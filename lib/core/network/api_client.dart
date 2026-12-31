@@ -1,7 +1,15 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'api_exceptions.dart';
 import 'api_response.dart';
+
+/// For a file: it takes as long as the line needs, not the 15 seconds that do
+/// for everything else.
+Options fileUpload() => Options(
+      sendTimeout: const Duration(seconds: 60),
+      receiveTimeout: const Duration(seconds: 60),
+    );
 
 class ApiClient {
   final Dio _dio;
@@ -53,6 +61,7 @@ class ApiClient {
     dynamic data,
     Map<String, dynamic>? queryParameters,
     CancelToken? cancelToken,
+    Options? options,
   }) async {
     try {
       final response = await _dio.post(
@@ -60,13 +69,17 @@ class ApiClient {
         data: data,
         queryParameters: queryParameters,
         cancelToken: cancelToken,
+        options: options,
       );
       if (response.data is Map<String, dynamic>) {
         return response.data as Map<String, dynamic>;
       }
       throw Exception('Unexpected response format');
     } on DioException catch (e) {
-      throw Exception(_extractErrorMessage(e));
+      final message = _extractErrorMessage(e);
+      throw e.response?.data is Map
+          ? RefusedException(message)
+          : Exception(message);
     } catch (e) {
       throw Exception(e.toString());
     }

@@ -35,7 +35,7 @@ Future<void> scanDcAndOpen(BuildContext context, WidgetRef ref) async {
     _say(context, 'That is not a delivery challan QR.', error: true);
     return;
   }
-  final res = await ref.read(gateEntryRepositoryProvider).getGateEntries(query: GateEntryQuery(q: dc.dcNo));
+  final res = await ref.read(gateEntryRepositoryProvider).getGateEntries(query: GateEntryQuery(q: dc.dcNo, withSummary: false));
   if (!context.mounted) return;
   if (!res.success) {
     _say(context, res.message.isNotEmpty ? res.message : 'Could not look up ${dc.dcNo}.', error: true);

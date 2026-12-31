@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'gate_entry_controller.dart';
 import '../../../../core/auth/session_controller.dart';
 import '../../../../core/auth/session_state.dart';
+import '../../../../core/platform/photo_shrink.dart';
 import '../../../approvals/data/approvals_repository.dart';
 import '../../../reports/data/audit_repository_impl.dart';
 import '../../data/gate_entry_repository_impl.dart';
@@ -23,6 +24,7 @@ class GateEntryFormController extends AsyncNotifier<void> {
       String? attachmentPath,
       List<int>? bytes}) async {
     state = const AsyncLoading();
+    _unsentPhoto = null;
     try {
       final invoiceEntries = (params['invoice_entries'] as List<dynamic>? ??
               const <dynamic>[])
@@ -77,13 +79,8 @@ class GateEntryFormController extends AsyncNotifier<void> {
               : 'Failed to update gate entry');
         }
 
-        // Attachments for update (optional)
-        if (attachmentFileName != null &&
-            attachmentFileName.isNotEmpty &&
-            (attachmentPath != null || bytes != null)) {
-          await _handleAttachment(
-              gateEntryId, attachmentFileName, attachmentPath, bytes);
-        }
+        _keepPhoto(gateEntryId, attachmentFileName, attachmentPath, bytes,
+            isNew: false);
 
         _fireAndForget(() => ref.read(auditRepositoryProvider).logAction(
             userId,
@@ -132,11 +129,14 @@ class GateEntryFormController extends AsyncNotifier<void> {
           var photoFailed = false;
           if (hasPhoto) {
             try {
+              final small = bytes == null
+                  ? null
+                  : await shrinkPhoto(attachmentFileName, bytes);
               await ref.read(approvalsRepositoryProvider).uploadAttachment(
                   held.heldEntryId,
-                  fileName: attachmentFileName,
-                  filePath: attachmentPath,
-                  bytes: bytes);
+                  fileName: small?.name ?? attachmentFileName,
+                  filePath: small == null ? attachmentPath : null,
+                  bytes: small?.bytes ?? bytes);
             } catch (_) {
               photoFailed = true;
             }
@@ -164,12 +164,9 @@ class GateEntryFormController extends AsyncNotifier<void> {
         final saved = created;
         createdEntry = saved;
 
-        if (attachmentFileName != null &&
-            attachmentFileName.isNotEmpty &&
-            (attachmentPath != null || bytes != null) &&
-            saved.id.isNotEmpty) {
-          await _runNonCritical(() => _handleAttachment(
-              saved.id, attachmentFileName, attachmentPath, bytes));
+        if (saved.id.isNotEmpty) {
+          _keepPhoto(saved.id, attachmentFileName, attachmentPath, bytes,
+              isNew: true);
         }
 
         _fireAndForget(() => ref.read(auditRepositoryProvider).logAction(
@@ -180,10 +177,12 @@ class GateEntryFormController extends AsyncNotifier<void> {
             'User triggered ${params['gate_movement']} Entry for Challan ${(challanNos.isNotEmpty ? challanNos.join(', ') : primaryChallanNo)} (Vendor: ${params['vendor_name']})'));
       }
 
-      // List refresh runs in background; the list page also re-fetches on init.
-      _fireAndForget(
-        () => ref.read(gateEntryControllerProvider.notifier).fetchEntries(),
-      );
+      // The list, in the background. A create has read it again already.
+      if (isUpdate) {
+        _fireAndForget(
+          () => ref.read(gateEntryControllerProvider.notifier).fetchEntries(),
+        );
+      }
       state = const AsyncData(null);
       return isUpdate ? null : createdEntry;
     } on EntryHeldForApproval {
@@ -196,26 +195,64 @@ class GateEntryFormController extends AsyncNotifier<void> {
     }
   }
 
-  Future<void> _handleAttachment(String id, String fileName, String? path, List<int>? bytes) async {
-    final uploadResponse = await ref
-        .read(uploadGateEntryAttachmentUseCaseProvider)
-        .execute(
-          id,
-          fileName: fileName,
-          filePath: path,
-          bytes: bytes,
-        );
+  /// The photo of the entry just saved, still to be sent. It goes after the
+  /// save, so that the guard knows the entry is in while it is on its way.
+  UnsentPhoto? get unsentPhoto => _unsentPhoto;
+  UnsentPhoto? _unsentPhoto;
 
-    if (!uploadResponse.success) {
-      throw Exception(uploadResponse.message.isNotEmpty
-          ? uploadResponse.message
-          : 'Failed to upload attachment');
+  void _keepPhoto(String id, String? fileName, String? path, List<int>? bytes,
+      {required bool isNew}) {
+    if (fileName == null || fileName.isEmpty) return;
+    if (path == null && bytes == null) return;
+    _unsentPhoto =
+        UnsentPhoto(id, fileName, path: path, bytes: bytes, isNew: isNew);
+  }
+
+  /// Sends [unsentPhoto]. Null: it is there. Otherwise why not, and it can be
+  /// sent again. The second time it is first looked up: the photo may have
+  /// arrived and only the answer been lost.
+  Future<String?> sendPhoto() async {
+    final photo = _unsentPhoto;
+    if (photo == null) return null;
+    try {
+      if (photo.tried && await _photoArrived(photo)) {
+        _unsentPhoto = null;
+        return null;
+      }
+      if (!photo.tried) await photo.shrink();
+      photo.tried = true;
+      final response =
+          await ref.read(uploadGateEntryAttachmentUseCaseProvider).execute(
+                photo.gateEntryId,
+                fileName: photo.fileName,
+                filePath: photo.path,
+                bytes: photo.bytes,
+              );
+      if (!response.success) return response.message;
+      if (response.data != null) {
+        ref
+            .read(attachmentCacheProvider.notifier)
+            .addAttachment(photo.gateEntryId, response.data!);
+      }
+      _unsentPhoto = null;
+      return null;
+    } catch (_) {
+      return '';
     }
+  }
 
-    if (uploadResponse.data != null) {
-      ref
-          .read(attachmentCacheProvider.notifier)
-          .addAttachment(id, uploadResponse.data!);
+  Future<bool> _photoArrived(UnsentPhoto photo) async {
+    // An older entry may have had a photo of this name all along.
+    if (!photo.isNew) return false;
+    try {
+      final there = await ref
+          .read(gateEntryRepositoryProvider)
+          .getAttachments(photo.gateEntryId)
+          .timeout(const Duration(seconds: 5));
+      // Any photo is this one; the server stores it under a name of its own.
+      return there.data?.isNotEmpty ?? false;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -227,15 +264,6 @@ class GateEntryFormController extends AsyncNotifier<void> {
         // best-effort background work
       }
     });
-  }
-
-  Future<void> _runNonCritical(Future<void> Function() action) async {
-    try {
-      await action();
-    } catch (_) {
-      // Intentionally ignored: non-critical follow-up actions should not fail
-      // gate entry creation/update UX when the main API call succeeded.
-    }
   }
 
   Map<String, dynamic> _buildUpdatePayload(Map<String, dynamic> params) {
@@ -336,3 +364,29 @@ final gateEntryFormControllerProvider =
   GateEntryFormController.new,
 );
 
+/// A photo or document waiting to follow its gate entry.
+class UnsentPhoto {
+  UnsentPhoto(this.gateEntryId, this.fileName,
+      {this.path, this.bytes, required this.isNew});
+
+  final String gateEntryId;
+
+  /// Its gate entry was just created, so it has no other photo.
+  final bool isNew;
+  String fileName;
+  String? path;
+  List<int>? bytes;
+
+  /// It was sent at least once, with no good answer.
+  bool tried = false;
+
+  Future<void> shrink() async {
+    final whole = bytes;
+    if (whole == null) return;
+    final small = await shrinkPhoto(fileName, whole);
+    if (small == null) return;
+    fileName = small.name;
+    bytes = small.bytes;
+    path = null;
+  }
+}

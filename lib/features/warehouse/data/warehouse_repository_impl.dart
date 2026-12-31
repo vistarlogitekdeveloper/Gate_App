@@ -26,7 +26,7 @@ class WarehouseRepositoryImpl implements WarehouseRepository {
   Future<List<WarehouseGateEntrySummary>> getGateEntries() async {
     final response = await _apiClient.getRaw(
       '/gate-entries',
-      queryParameters: const {'limit': _maxRecords},
+      queryParameters: const {'limit': _maxRecords, 'includeSummary': '0'},
     );
     final success = response['success'] as bool? ?? false;
     if (!success) {

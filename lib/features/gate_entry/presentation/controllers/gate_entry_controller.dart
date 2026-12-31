@@ -117,14 +117,22 @@ class GateEntryController extends StateNotifier<GateEntryState> {
         ? state.activeQuery
         : query as GateEntryQuery?;
     final shouldPaginate = usePagination ?? true;
+    // Turning the page: the counts are for all entries and shown already.
+    final turnsPage = !refresh &&
+        page != null &&
+        page > 1 &&
+        page != state.pagination?.page &&
+        state.summary.total > 0;
     final effectiveQuery = shouldPaginate
         ? (baseQuery ?? const GateEntryQuery()).copyWith(
             page: refresh ? 1 : (page ?? baseQuery?.page ?? state.pagination?.page ?? 1),
             limit: _normalizeLimit(limit ?? baseQuery?.limit ?? state.pagination?.limit ?? 20),
+            withSummary: !turnsPage,
           )
         : (baseQuery ?? const GateEntryQuery()).copyWith(
             page: null,
             limit: null,
+            withSummary: true,
           );
 
     final seq = ++_requestSeq;
@@ -188,6 +196,7 @@ class GateEntryController extends StateNotifier<GateEntryState> {
             period: period,
             page: page,
             limit: searchResultLimit,
+            withSummary: false,
           ),
           seq: seq,
         ),
@@ -197,6 +206,7 @@ class GateEntryController extends StateNotifier<GateEntryState> {
             period: period,
             page: page,
             limit: searchResultLimit,
+            withSummary: false,
           ),
           seq: seq,
         ),
