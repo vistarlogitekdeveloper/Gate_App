@@ -21,14 +21,11 @@ void clearOrgScopedState(Ref ref) {
   ref.invalidate(importHistoryProvider);
   ref.invalidate(grnUploadProvider);
   ref.invalidate(warehouseGateEntriesProvider);
-  ref.invalidate(warehouseDashboardProvider);
+  ref.invalidate(reconciliationCountsProvider);
   ref.invalidate(warehouseGateEntryVerificationControllerProvider);
   ref.invalidate(warehouseGateEntryManagerActionControllerProvider);
-  ref.invalidate(warehouseReconciliationSummaryProvider);
-  ref.invalidate(warehouseManagerReconciliationsProvider);
   ref.invalidate(reconciliationDashboardProvider);
-  ref.invalidate(warehouseManagerDashboardSummaryProvider);
-  ref.invalidate(warehouseManagerAdminKpiProvider);
+  ref.invalidate(managerDashboardProvider);
   ref.invalidate(warehouseReconciliationActionControllerProvider);
   ref.invalidate(warehouseGrnControllerProvider);
 }

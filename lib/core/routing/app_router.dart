@@ -112,10 +112,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               switch (i) {
                 case 0:
                   ref.invalidate(dashboardControllerProvider);
-                  ref.invalidate(warehouseDashboardProvider);
-                  ref.invalidate(warehouseReconciliationSummaryProvider);
-                  ref.invalidate(warehouseManagerDashboardSummaryProvider);
-                  ref.invalidate(warehouseManagerReconciliationsProvider);
+                  ref.invalidate(reconciliationCountsProvider);
+                  ref.invalidate(managerDashboardProvider);
+                  ref.invalidate(reconciliationDashboardProvider);
                   context.go('/app/dashboard');
                   break;
                 case 1:

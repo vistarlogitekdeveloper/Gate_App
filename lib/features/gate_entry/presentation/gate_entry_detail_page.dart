@@ -1297,8 +1297,7 @@ class _WarehouseGateEntryDetailViewState
       _verifiedLocally = true;
       ref.invalidate(warehouseGateEntryDetailProvider(widget.entryId));
       ref.invalidate(warehouseGateEntriesProvider);
-      ref.invalidate(warehouseDashboardProvider);
-      ref.invalidate(warehouseReconciliationSummaryProvider);
+      ref.invalidate(reconciliationCountsProvider);
       setState(() => isEditing = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1614,8 +1613,7 @@ class _WarehouseGateEntryDetailViewState
                   );
                   if (success == true && context.mounted) {
                     ref.invalidate(warehouseGateEntriesProvider);
-                    ref.invalidate(warehouseDashboardProvider);
-                    ref.invalidate(warehouseReconciliationSummaryProvider);
+                    ref.invalidate(reconciliationCountsProvider);
                     Navigator.of(context).pop();
                   }
                 }

@@ -265,7 +265,7 @@ class _RecoOperationsView extends ConsumerWidget {
           ),
         );
         await ref.read(recoListControllerProvider.notifier).refresh();
-        ref.invalidate(warehouseManagerReconciliationsProvider);
+        ref.invalidate(managerDashboardProvider);
         ref.invalidate(reconciliationDashboardProvider);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -585,32 +585,19 @@ class _WarehouseReconciliationView extends ConsumerStatefulWidget {
 
 class __WarehouseReconciliationViewState
     extends ConsumerState<_WarehouseReconciliationView> {
-  String _searchQuery = '';
-  String _statusFilter = 'All';
-  ReconciliationPeriodFilter _periodFilter = ReconciliationPeriodFilter.all;
-  bool _hasExplicitPeriodSelection = false;
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scroll = ScrollController();
   Timer? _searchDebounce;
   bool _isSearching = false;
 
-  // Memoized filter result. _applyFilters walks up to ~1.4k records and is
-  // re-invoked on every parent rebuild (search keystroke, spinner toggle,
-  // status chip tap). Caching by identity-of-items + search + status avoids
-  // redoing the same work when only an unrelated bit of state flipped.
-  List<WarehouseReconciliationRecord>? _cachedFiltered;
-  Object? _cachedItemsRef;
-  String? _cachedSearch;
-  String? _cachedStatus;
-
-  // DataTable2 with hundreds of materialized DataRow widgets is the dominant
-  // render cost. Capping the visible rows keeps the page snappy; the count
-  // chip still reflects the true match total so the user knows it's truncated.
-  static const int _maxDisplayedRows = 200;
+  WarehouseReconciliationListController get _list =>
+      ref.read(warehouseReconciliationListControllerProvider.notifier);
 
   @override
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -621,10 +608,7 @@ class __WarehouseReconciliationViewState
         selection: TextSelection.collapsed(offset: value.length),
       );
     }
-    setState(() {
-      _searchQuery = value;
-      _isSearching = true;
-    });
+    setState(() => _isSearching = true);
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       _runServerSearch(value.trim());
@@ -632,10 +616,22 @@ class __WarehouseReconciliationViewState
   }
 
   Future<void> _runServerSearch(String text) async {
-    await ref
-        .read(warehouseReconciliationListControllerProvider.notifier)
-        .refresh(search: text);
+    await _list.refresh(search: text);
     if (mounted) setState(() => _isSearching = false);
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(managerDashboardProvider);
+    await _list.refresh(page: _page);
+  }
+
+  int get _page =>
+      ref.read(warehouseReconciliationListControllerProvider).pagination?.page ??
+      1;
+
+  Future<void> _goTo(int page) async {
+    await _list.refresh(page: page);
+    if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
   }
 
   @override
@@ -661,12 +657,7 @@ class __WarehouseReconciliationViewState
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
-            onPressed: () async {
-              await ref
-                  .read(warehouseReconciliationListControllerProvider.notifier)
-                  .refresh(filter: _periodFilter);
-              ref.invalidate(warehouseManagerDashboardSummaryProvider);
-            },
+            onPressed: _refresh,
           ),
           const LogoutAction(),
           const SizedBox(width: 8),
@@ -675,34 +666,36 @@ class __WarehouseReconciliationViewState
       body: state.isLoading && state.items.isEmpty
           ? _buildLoadingView(isMob, isTab)
           : RefreshIndicator(
-              onRefresh: () async {
-                await ref
-                    .read(warehouseReconciliationListControllerProvider.notifier)
-                    .refresh(filter: _periodFilter);
-                ref.invalidate(warehouseManagerDashboardSummaryProvider);
-              },
+              onRefresh: _refresh,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final contentWidth = constraints.maxWidth > 1440
                       ? 1440.0
                       : constraints.maxWidth;
-                  final filtered = _applyFilters(state.items);
+                  final items = state.items;
 
                   return Align(
                     alignment: Alignment.topCenter,
                     child: SizedBox(
                       width: contentWidth,
                       child: ListView(
+                        controller: _scroll,
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isMob ? 16 : 24,
-                          vertical: isMob ? 16 : 24,
-                        ),
+                        // On a phone the menu lies over the end of the page.
+                        padding: isMob
+                            ? const EdgeInsets.fromLTRB(16, 16, 16, 110)
+                            : const EdgeInsets.all(24),
                         children: [
-                          _buildFilters(context, filtered.length, isMob),
+                          _buildFilters(context, state, isMob),
                           const SizedBox(height: 12),
-                          _buildSummarySection(context, state, isMob, isTab),
-                          const SizedBox(height: 16),
+                          _buildSummarySection(state),
+                          SizedBox(
+                            height: 16,
+                            child: state.isLoading
+                                ? const Center(
+                                    child: LinearProgressIndicator(minHeight: 2))
+                                : null,
+                          ),
                           if (state.error != null) ...[
                             _buildErrorBanner(context, state.error!),
                             const SizedBox(height: 16),
@@ -710,30 +703,14 @@ class __WarehouseReconciliationViewState
                           // The new API embeds synthetic pending-GRN and
                           // orphan-GRN rows directly inside `data`, so empty
                           // filtered list = nothing to render in any case.
-                          if (filtered.isEmpty)
+                          if (items.isEmpty)
                             _buildEmptyState(context)
                           else ...[
                             isMob
-                                ? _buildMobileList(
-                                    context,
-                                    filtered.length > _maxDisplayedRows
-                                        ? filtered.sublist(
-                                            0, _maxDisplayedRows)
-                                        : filtered,
-                                  )
-                                : _buildDesktopTable(
-                                    context,
-                                    filtered.length > _maxDisplayedRows
-                                        ? filtered.sublist(
-                                            0, _maxDisplayedRows)
-                                        : filtered,
-                                    isTab,
-                                  ),
-                            if (filtered.length > _maxDisplayedRows) ...[
-                              const SizedBox(height: 12),
-                              _buildTruncatedBanner(
-                                  context, filtered.length),
-                            ],
+                                ? _buildMobileList(context, items)
+                                : _buildDesktopTable(context, items, isTab),
+                            const SizedBox(height: 12),
+                            _buildPager(context, state),
                           ],
                         ],
                       ),
@@ -745,98 +722,80 @@ class __WarehouseReconciliationViewState
     );
   }
 
-  List<WarehouseReconciliationRecord> _applyFilters(
-    List<WarehouseReconciliationRecord> items,
-  ) {
-    // Cheap cache: re-using the same list of items + same search + same status
-    // returns the previous result without walking the list again. Saves us
-    // from re-filtering when only the search-spinner flag flips.
-    if (identical(_cachedItemsRef, items) &&
-        _cachedSearch == _searchQuery &&
-        _cachedStatus == _statusFilter &&
-        _cachedFiltered != null) {
-      return _cachedFiltered!;
-    }
-
-    final query = _searchQuery.trim().toLowerCase();
-    final result = items.where((item) {
-      final matchesSearch = query.isEmpty ||
-          item.challanNo.toLowerCase().contains(query) ||
-          (item.gateEntryId?.toLowerCase().contains(query) ?? false) ||
-          (item.gateEntryNo?.toLowerCase().contains(query) ?? false) ||
-          item.displayReason.toLowerCase().contains(query) ||
-          item.reasonCode.toLowerCase().contains(query) ||
-          item.matchedGrnNumber.toLowerCase().contains(query) ||
-          item.displayStatus.toLowerCase().contains(query) ||
-          item.vendorName.toLowerCase().contains(query) ||
-          item.grnNumber.toLowerCase().contains(query);
-
-      final matchesStatus = switch (_statusFilter) {
-        'Matched' => item.isMatched,
-        'Pending GRN' => item.normalizedStatus == 'pending_grn',
-        'GRN Not Posted' => item.normalizedStatus == 'grn_not_posted',
-        'Quantity Mismatch' => item.normalizedStatus == 'quantity_mismatch',
-        'Duplicate GRN' => item.normalizedStatus == 'duplicate_grn',
-        'Wrong PO/Material' => item.normalizedStatus == 'wrong_po_material',
-        'Pending Gate Entry' => item.isPendingGateEntry,
-        'Resolved' => item.isResolved,
-        'Open' => !item.isResolved,
-        _ => true,
-      };
-      return matchesSearch && matchesStatus;
-    }).toList();
-
-    _cachedItemsRef = items;
-    _cachedSearch = _searchQuery;
-    _cachedStatus = _statusFilter;
-    _cachedFiltered = result;
-    return result;
-  }
-
   /// The counts line that filters (replaces 4 count tiles and the status
-  /// dropdown). Counts are the server's totals for the chosen period.
-  Widget _buildSummarySection(
-    BuildContext context,
-    WarehouseReconciliationListState state,
-    bool isMob,
-    bool isTab,
-  ) {
-    final breakdown = state.statusBreakdown;
-    return CountFilterChips<String>(
+  /// dropdown). Counts are the server's, over every entry of the chosen
+  /// period; the values are what its `status=` takes.
+  Widget _buildSummarySection(WarehouseReconciliationListState state) {
+    final counts = state.counts;
+    final byStatus = counts.byStatus;
+    return CountFilterChips<String?>(
       filters: [
-        const CountFilter('All', 'All', null),
-        CountFilter('Matched', 'Matched', breakdown.matched),
-        CountFilter('Pending GRN', 'Pending GRN', breakdown.pendingGrn),
-        CountFilter('GRN Not Posted', 'GRN Not Posted',
-            breakdown.grnNotPosted),
-        CountFilter('Quantity Mismatch', 'Quantity Mismatch',
-            breakdown.quantityMismatch),
-        CountFilter('Duplicate GRN', 'Duplicate GRN',
-            breakdown.duplicateGrn),
-        CountFilter('Wrong PO/Material', 'Wrong PO/Material',
-            breakdown.wrongPoMaterial),
-        CountFilter('Pending Gate Entry', 'Pending Gate Entry',
-            state.orphanGrnCount),
-        const CountFilter('Open', 'Open', null),
-        const CountFilter('Resolved', 'Resolved', null),
+        CountFilter(null, 'All', counts.entries + counts.orphanGrns),
+        CountFilter('matched', 'Matched', byStatus.matched),
+        CountFilter('pending_grn', 'Pending GRN', byStatus.pendingGrn),
+        CountFilter('grn_not_posted', 'GRN Not Posted', byStatus.grnNotPosted),
+        CountFilter('quantity_mismatch', 'Quantity Mismatch',
+            byStatus.quantityMismatch),
+        CountFilter('duplicate_grn', 'Duplicate GRN', byStatus.duplicateGrn),
+        CountFilter('wrong_po_material', 'Wrong PO/Material',
+            byStatus.wrongPoMaterial),
+        CountFilter(
+            'pending_gate_entry', 'Pending Gate Entry', counts.orphanGrns),
+        CountFilter('open', 'Open exceptions', counts.openExceptions),
+        CountFilter('resolved', 'Resolved', counts.resolved),
       ],
-      selected: _statusFilter,
-      onSelected: _selectStatus,
+      selected: state.statusFilter,
+      onSelected: (status) {
+        if (status != state.statusFilter) _list.refresh(statusFilter: status);
+      },
     );
   }
 
-  Future<void> _selectStatus(String val) async {
-    if (val == _statusFilter) return;
-    setState(() => _statusFilter = val);
-    // Mirror the chosen filter to the server when it maps to one of the
-    // backend status keys; Resolved/Open/All keep the server query untouched
-    // and rely on local filtering.
-    await ref
-        .read(warehouseReconciliationListControllerProvider.notifier)
-        .refresh(statusFilter: _serverStatusForDropdown(val));
+  Widget _buildPager(
+      BuildContext context, WarehouseReconciliationListState state) {
+    final pagination = state.pagination;
+    if (pagination == null) return const SizedBox.shrink();
+    final first = (pagination.page - 1) * pagination.limit + 1;
+    final showing = Text(
+      'Showing $first–${first + state.items.length - 1} of ${pagination.total}',
+      style: Theme.of(context).textTheme.bodyMedium,
+    );
+    final previous = OutlinedButton.icon(
+      onPressed: pagination.hasPrev && !state.isLoading
+          ? () => _goTo(pagination.page - 1)
+          : null,
+      icon: const Icon(Icons.chevron_left),
+      label: const Text('Previous'),
+    );
+    final next = FilledButton.icon(
+      onPressed: pagination.hasNext && !state.isLoading
+          ? () => _goTo(pagination.page + 1)
+          : null,
+      icon: const Icon(Icons.chevron_right),
+      label: const Text('Next'),
+    );
+    if (isMobile(context)) {
+      return Column(children: [
+        showing,
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: previous),
+          const SizedBox(width: 12),
+          Expanded(child: next),
+        ]),
+      ]);
+    }
+    return Row(children: [
+      showing,
+      const Spacer(),
+      previous,
+      const SizedBox(width: 8),
+      next,
+    ]);
   }
 
-  Widget _buildFilters(BuildContext context, int count, bool isMob) {
+  Widget _buildFilters(BuildContext context,
+      WarehouseReconciliationListState state, bool isMob) {
     final theme = Theme.of(context);
     final search = TextField(
       controller: _searchController,
@@ -852,7 +811,7 @@ class __WarehouseReconciliationViewState
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               )
-            : (_searchQuery.isNotEmpty
+            : (_searchController.text.isNotEmpty
                 ? IconButton(
                     icon: const Icon(Icons.close, size: 20),
                     tooltip: 'Clear search',
@@ -867,7 +826,8 @@ class __WarehouseReconciliationViewState
       onChanged: _onSearchChanged,
     );
     final period = DropdownButtonFormField<ReconciliationPeriodFilter>(
-      initialValue: _periodFilter,
+      initialValue: state.activeFilter,
+      isExpanded: true,
       decoration: InputDecoration(
         labelText: 'Period',
         isDense: true,
@@ -879,22 +839,12 @@ class __WarehouseReconciliationViewState
         for (final p in ReconciliationPeriodFilter.values)
           DropdownMenuItem(value: p, child: Text(p.label)),
       ],
-      onChanged: (p) async {
-        if (p == null || (_hasExplicitPeriodSelection && _periodFilter == p)) {
-          return;
-        }
-        setState(() {
-          _periodFilter = p;
-          _hasExplicitPeriodSelection = true;
-        });
-        await ref
-            .read(warehouseReconciliationListControllerProvider.notifier)
-            .refresh(filter: p);
-        ref.invalidate(warehouseManagerDashboardSummaryProvider);
+      onChanged: (p) {
+        if (p != null && p != state.activeFilter) _list.refresh(filter: p);
       },
     );
     final records = Text(
-      '$count records',
+      '${state.pagination?.total ?? state.items.length} records',
       style: theme.textTheme.bodyMedium
           ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
     );
@@ -1070,6 +1020,8 @@ class __WarehouseReconciliationViewState
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: DataTable2(
+            // Another page starts at its top.
+            key: ValueKey(_page),
             columnSpacing: isTab ? 10 : 14,
             horizontalMargin: isTab ? 16 : 24,
             minWidth: 1150,
@@ -1171,31 +1123,6 @@ class __WarehouseReconciliationViewState
     );
   }
 
-  /// Map the dropdown's display value to the backend `status` key the API
-  /// accepts on `GET /reconciliations?status=...`. Returns null for the
-  /// pseudo-buckets that have no direct server-side equivalent (All / Resolved
-  /// / Open) — those are filtered client-side.
-  String? _serverStatusForDropdown(String value) {
-    switch (value) {
-      case 'Matched':
-        return 'matched';
-      case 'Pending GRN':
-        return 'pending_grn';
-      case 'GRN Not Posted':
-        return 'grn_not_posted';
-      case 'Quantity Mismatch':
-        return 'quantity_mismatch';
-      case 'Duplicate GRN':
-        return 'duplicate_grn';
-      case 'Wrong PO/Material':
-        return 'wrong_po_material';
-      case 'Pending Gate Entry':
-        return 'pending_gate_entry';
-      default:
-        return null;
-    }
-  }
-
   /// Best-effort display label for a row's id column.
   /// - Real / pending-GRN rows: prefer `gateEntryNo`, fall back to `id`.
   /// - Orphan GRN rows: show the GRN number so the row is identifiable.
@@ -1281,45 +1208,6 @@ class __WarehouseReconciliationViewState
       child: Text(
         error,
         style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
-      ),
-    );
-  }
-
-  Widget _buildTruncatedBanner(BuildContext context, int totalMatches) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context)
-            .colorScheme
-            .primary
-            .withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Theme.of(context)
-              .colorScheme
-              .primary
-              .withValues(alpha: 0.25),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.info_outline,
-            size: 20,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Showing first $_maxDisplayedRows of $totalMatches matches. '
-              'Refine your search or filter to narrow the results.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ),
-        ],
       ),
     );
   }
