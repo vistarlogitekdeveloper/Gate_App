@@ -9,14 +9,17 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 import 'controllers/gate_entry_form_controller.dart';
+import 'controllers/waiting_entries_controller.dart';
 import '../../../core/auth/permissions.dart';
 import '../../../core/config/env.dart';
+import '../../../core/network/api_exceptions.dart';
 import '../../../core/network/api_response.dart';
 import '../../../core/ui/responsive.dart';
 import '../../../core/ui/widgets/loading_overlay.dart';
 import '../../../core/ui/widgets/logout_action.dart';
 import '../data/dto/check_challan_uniqueness_response.dart';
 import '../data/gate_entry_repository_impl.dart';
+import '../data/waiting_entries_store.dart';
 import '../domain/gate_entry_repository.dart';
 import '../domain/models/count_sheet.dart';
 import '../domain/models/gate_entry.dart';
@@ -172,7 +175,11 @@ class _ChallanFieldState {
 
 class GateEntryFormPage extends ConsumerStatefulWidget {
   const GateEntryFormPage(
-      {super.key, this.initialEntry, this.appendTo, this.fromReport});
+      {super.key,
+      this.initialEntry,
+      this.appendTo,
+      this.fromReport,
+      this.refused});
 
   final GateEntry? initialEntry;
 
@@ -184,6 +191,10 @@ class GateEntryFormPage extends ConsumerStatefulWidget {
   /// saving takes the vehicle off the list.
   final VehicleReport? fromReport;
 
+  /// An entry kept on this device that the server refused: everything typed is
+  /// there again, to be corrected and saved.
+  final WaitingEntry? refused;
+
   @override
   ConsumerState<GateEntryFormPage> createState() => _GateEntryFormPageState();
 }
@@ -193,6 +204,13 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
 
   /// Something was typed, picked or scanned: leaving asks first.
   bool _touched = false;
+
+  /// This entry's own id, however often it is sent.
+  late final String _saveId = widget.refused?.id ?? newSaveId();
+
+  /// The count sheet the invoices are added to ("Add Invoice").
+  String? get _appendToSheet =>
+      widget.appendTo?.countSheetNo ?? widget.refused?.request.appendToCountSheet;
 
   final List<_ChallanFieldState> _challanFields = [];
   final _vendorCodeCtrl = TextEditingController();
@@ -249,6 +267,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   // then numbers the save itself and the success message says which.
   ReservedCountSheet? _countSheet;
   bool _reservingCountSheet = false;
+  // An entry kept on this device goes on with the number.
+  late bool _sheetKept = widget.refused != null;
   // Kept from initState: ref cannot be used in dispose, where an unsaved
   // form gives its number back.
   late final GateEntryRepository _countSheetRepo;
@@ -357,6 +377,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         WidgetsBinding.instance
             .addPostFrameCallback((_) => _loadVendorPos(entry.vendorCode));
       }
+    } else if (widget.refused != null) {
+      _fillFromRefused(widget.refused!);
     } else {
       _materialCtrl.text = _materialCode;
       _addChallanField();
@@ -394,9 +416,60 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
 
     _vendorCodeCtrl.addListener(_onVendorCodeChangedForValidation);
     // A new vehicle takes a count sheet number; adding to one does not.
-    if (widget.initialEntry == null && widget.appendTo == null) {
+    if (widget.initialEntry == null && _appendToSheet == null && _countSheet == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reserveCountSheet());
     }
+  }
+
+  void _fillFromRefused(WaitingEntry kept) {
+    final r = kept.request;
+    _gateDirection = r.gateMovement == 'in' ? GateMovement.inMovement : GateMovement.outMovement;
+    _materialCtrl.text = _materialCode;
+    _vendorCodeCtrl.text = r.vendorCode;
+    _vendorCtrl.text = r.vendorName;
+    _isVendorFound = r.vendorCode.isNotEmpty && r.vendorName.isNotEmpty;
+    _isVendorNameReadOnly = _isVendorFound;
+    _lastLookedUpVendorCode = r.vendorCode;
+    _lrNumberCtrl.text = r.lrNumber;
+    _driverContactCtrl.text = r.driverContactNo;
+    _vehicleCtrl.text = r.vehicleNo;
+    _transporterCtrl.text = r.transporterName;
+    _noOfLineItemsCtrl.text = r.noOfLineItems?.toString() ?? '';
+    _remarkCtrl.text = r.remark ?? '';
+    _backdatedAt = DateTime.tryParse(r.gateTimestamp ?? '')?.toLocal();
+    _allowAlphaNumericChallan = r.invoiceEntries.any((i) => RegExp('[a-zA-Z]').hasMatch(i.challanNo));
+    for (final i in r.invoiceEntries) {
+      _addChallanField(
+        initialValue: i.challanNo,
+        initialDocumentDate: i.documentDate,
+        initialPoNumber: i.poNumber,
+        initialPartNumber: i.partNumber,
+        initialQuantity: _shownQty(i.quantity),
+        initialUom: i.uom,
+      );
+      if (i.vendorCode.isEmpty) continue;
+      var vendor = _extraVendors.where((v) => v.code == i.vendorCode).firstOrNull;
+      if (vendor == null) {
+        vendor = _ExtraVendor(i.vendorCode, i.vendorName)..loadingPos = false;
+        _extraVendors.add(vendor);
+      }
+      _challanFields.last.vendor = vendor;
+    }
+    final sheetId = r.countSheetId, sheetNo = kept.sheetNo;
+    if (sheetId != null && sheetNo != null) {
+      _countSheet = ReservedCountSheet(id: sheetId, countSheetNo: sheetNo);
+    }
+    final photo = kept.photoName;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (r.vendorCode.isNotEmpty) _loadVendorPos(r.vendorCode);
+      // So that the invoice the server refused is marked, with its reason.
+      _revalidateAllChallans();
+      if (photo == null) return;
+      final bytes = await ref.read(waitingEntriesStoreProvider).photo(kept.id);
+      if (bytes == null || !mounted) return;
+      setState(() => _attachmentFile =
+          PlatformFile(name: photo, size: bytes.length, bytes: Uint8List.fromList(bytes)));
+    });
   }
 
   /// The driver's vendor, when he gave one: as if picked in the form.
@@ -417,7 +490,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
 
   /// Vehicle number typed: is that vehicle waiting outside the gate?
   void _onVehicleTyped(String value) {
-    if (widget.initialEntry != null || widget.appendTo != null) return;
+    if (widget.initialEntry != null || _appendToSheet != null) return;
     _vehicleMatchDebounce?.cancel();
     final vehicle = value.trim();
     if (vehicle.length < 6) {
@@ -516,9 +589,12 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     final sheet =
         await ref.read(gateEntryRepositoryProvider).reserveCountSheet();
     if (!mounted) return;
+    // The number of an entry that is not sent yet: the server does not know that
+    // it is written on that vehicle's paper.
+    final taken = sheet != null && ref.read(waitingEntriesProvider.notifier).holdsSheet(sheet.id);
     setState(() {
       _reservingCountSheet = false;
-      _countSheet = sheet ?? _countSheet;
+      _countSheet = (taken ? null : sheet) ?? _countSheet;
     });
   }
 
@@ -527,12 +603,10 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   Widget _buildCountSheetBanner() {
     final theme = Theme.of(context);
     final isEdit = widget.initialEntry != null;
-    final appending = widget.appendTo != null;
+    final appending = _appendToSheet != null;
     final number = isEdit
         ? widget.initialEntry!.countSheetNo
-        : appending
-            ? widget.appendTo!.countSheetNo
-            : _countSheet?.countSheetNo;
+        : _appendToSheet ?? _countSheet?.countSheetNo;
     // Going to the admin: the number shown so far is not this vehicle's.
     final onApproval = !isEdit &&
         !appending &&
@@ -732,9 +806,12 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     final asked = {for (final f in rows) f: f.materialCode};
     final Map<String, String?> hits;
     try {
-      hits = await ref.read(approvalsRepositoryProvider).checkMaterials(asked.values.toSet());
+      hits = await ref
+          .read(approvalsRepositoryProvider)
+          .checkMaterials(asked.values.toSet())
+          .timeout(_checkWait);
     } catch (_) {
-      return;
+      return; // The server checks again when the entry is saved.
     }
     if (!mounted) return;
     setState(() {
@@ -859,10 +936,23 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
       counts[key(f)] = (counts[key(f)] ?? 0) + 1;
     }
 
+    // Saved already, only not sent yet: the server does not know of it.
+    final waiting = widget.initialEntry != null
+        ? const <String>{}
+        : {
+            for (final e in ref.read(waitingEntriesProvider).mine)
+              if (e.isWaiting && e.id != _saveId)
+                for (final i in e.request.invoiceEntries)
+                  '${_codeKey(i.vendorCode.isEmpty ? e.request.vendorCode : i.vendorCode)}|${i.challanNo}',
+          };
+
     var hasErrors = false;
     for (final f in _challanFields) {
       final text = f.controller.text.trim();
-      if (text.isNotEmpty && (counts[key(f)] ?? 0) > 1) {
+      if (text.isNotEmpty && waiting.contains(key(f))) {
+        f.localError = 'Saved already. It is waiting to be sent.';
+        hasErrors = true;
+      } else if (text.isNotEmpty && (counts[key(f)] ?? 0) > 1) {
         f.localError = 'Duplicate challan in this entry';
         hasErrors = true;
       } else {
@@ -1012,7 +1102,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
     });
   }
 
-  /// How long Save waits for the duplicate check on a bad line.
+  /// How long Save waits for a check on a bad line.
   static const _checkWait = Duration(seconds: 5);
 
   Future<bool> _checkAllChallansBeforeSubmit() async {
@@ -1044,8 +1134,9 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   void dispose() {
     // Leaving Create Gate Entry: an unused count sheet number goes to the
     // next form opened (the server ignores this once the number is saved).
+    // Not one that a waiting or refused entry carries.
     final sheet = _countSheet;
-    if (widget.initialEntry == null && sheet != null) {
+    if (widget.initialEntry == null && sheet != null && !_sheetKept) {
       _countSheetRepo.giveBackCountSheet(sheet.id);
     }
     // The recogniser holds a native model; these phones do not have memory
@@ -1558,7 +1649,7 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
   /// would offer something that silently does nothing.
   bool get _canBackdate {
     if (!Env.enableBackdatedGateEntry) return false;
-    if (widget.initialEntry != null || widget.appendTo != null) return false;
+    if (widget.initialEntry != null || _appendToSheet != null) return false;
     return ref.read(permissionsProvider).can('gate_entry.backdate');
   }
 
@@ -1768,12 +1859,14 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
         'remark': _remarkCtrl.text.trim(),
         // The count sheet reserved when the form opened (create only).
         if (!isEdit && _countSheet != null) 'count_sheet_id': _countSheet!.id,
+        if (!isEdit && _countSheet != null) 'count_sheet_no': _countSheet!.countSheetNo,
+        if (!isEdit) 'save_id': _saveId,
         // "Add Invoice" on a count sheet: saved on that sheet.
-        if (!isEdit && widget.appendTo != null)
-          'append_to_count_sheet': widget.appendTo!.countSheetNo,
+        if (!isEdit && _appendToSheet != null)
+          'append_to_count_sheet': _appendToSheet,
         // The At Gate report this entry is for (it leaves the list).
-        if (!isEdit && widget.appendTo == null && _vehicleReport != null)
-          'vehicle_report_id': _vehicleReport!.id,
+        if (!isEdit && _appendToSheet == null)
+          'vehicle_report_id': _vehicleReport?.id ?? widget.refused?.request.vehicleReportId,
         if (!isEdit) 'request_approval': _asksApproval,
       };
 
@@ -1800,6 +1893,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
             .toList();
       }
 
+      // Left while it is being saved, the entry goes on with its number.
+      _sheetKept = true;
       try {
         final createdEntry =
             await ref.read(gateEntryFormControllerProvider.notifier).submit(
@@ -1824,8 +1919,8 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
           SnackBar(
             content: Text(isEdit
                 ? 'Gate Entry successfully updated!'
-                : widget.appendTo != null
-                    ? 'Invoice added to Count Sheet ${widget.appendTo!.countSheetNo}.'
+                : _appendToSheet != null
+                    ? 'Invoice added to Count Sheet $_appendToSheet.'
                     : 'Gate Entry successfully created!$sheetNote'),
             behavior: SnackBarBehavior.floating,
             backgroundColor: Colors.green,
@@ -1910,17 +2005,31 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
 
         if (!mounted) return;
         Navigator.of(context).pop();
+      } on EntryKeptOnDevice {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('No answer from the server. The entry is saved on this device '
+              'and is sent by itself: do not enter it again.'
+              '${printAfter ? ' The gate pass can be printed once it is sent.' : ''}'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFB45309),
+          duration: const Duration(seconds: 8),
+        ));
+        Navigator.of(context).pop();
       } on EntryHeldForApproval catch (held) {
         if (!mounted) return;
+        _sheetKept = false; // The next vehicle gets the number.
         await showHeldDialog(context, held, formNumber: _countSheet?.countSheetNo);
         if (mounted) Navigator.of(context).pop();
       } catch (e) {
         if (!mounted) return;
+        _sheetKept = widget.refused != null;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: $e'),
+            content: Text(e is RefusedException ? 'Not saved. ${e.message}' : 'Error: $e'),
             behavior: SnackBarBehavior.floating,
             backgroundColor: Colors.redAccent,
+            duration: const Duration(seconds: 8),
           ),
         );
       }
@@ -2460,9 +2569,11 @@ class _GateEntryFormPageState extends ConsumerState<GateEntryFormPage> {
       appBar: AppBar(
         title: Text(widget.initialEntry != null
             ? 'Edit Gate Entry'
-            : widget.appendTo != null
-                ? 'Add Invoice · Count Sheet ${widget.appendTo!.countSheetNo}'
-                : 'Create Gate Entry'),
+            : _appendToSheet != null
+                ? 'Add Invoice · Count Sheet $_appendToSheet'
+                : widget.refused != null
+                    ? 'Correct Gate Entry'
+                    : 'Create Gate Entry'),
         actions: [
           // Scan-to-autofill. Offered only when CREATING: a scan fills a
           // fresh form, and dropping a scanned challan over an entry being

@@ -338,7 +338,7 @@ class _GateEntrySecurityViewState extends ConsumerState<_GateEntrySecurityView> 
                         .read(gateEntryControllerProvider.notifier)
                         .fetchEntries(refresh: true);
                   case 'logout':
-                    ref.read(sessionControllerProvider.notifier).logout();
+                    signOut(context, ref);
                 }
               },
               itemBuilder: (_) => const [

@@ -6,6 +6,7 @@ import '../../../../core/network/api_exceptions.dart';
 import '../../../../core/network/api_response.dart';
 import '../../../../core/network/dio_provider.dart';
 import '../../../../core/network/pagination_model.dart';
+import '../../../../core/network/retry_interceptor.dart';
 import '../domain/gate_entry_repository.dart';
 import '../domain/models/attachment.dart';
 import '../domain/models/count_sheet.dart';
@@ -162,6 +163,11 @@ class GateEntryRepositoryImpl implements GateEntryRepository {
       final response = await _apiClient.postRaw(
         '/gate-entries',
         data: request.toJson(),
+        // Sent again from the device every minute: a line that is down is one
+        // failure in the statistics, not sixty an hour.
+        options: (request.waitedSeconds ?? 0) < 5
+            ? null
+            : Options(extra: {RetryInterceptor.skipTelemetryKey: true}),
       );
 
       final success = response['success'] as bool? ?? false;
@@ -254,10 +260,18 @@ class GateEntryRepositoryImpl implements GateEntryRepository {
         message: message,
         data: parsed,
       );
-    } catch (e) {
+    } on RefusedException catch (e) {
       return ApiResponse(
         success: false,
-        message: 'Failed to create gate entry',
+        message: e.message,
+        statusCode: e.statusCode,
+        error: ApiError(message: e.message, details: e.details),
+      );
+    } catch (e) {
+      // No answer, or one that is not the server's: nothing is known.
+      return ApiResponse(
+        success: false,
+        message: '',
         error: ApiError(message: e.toString()),
       );
     }
@@ -742,6 +756,7 @@ class GateEntryRepositoryImpl implements GateEntryRepository {
       return ApiResponse(
         success: false,
         message: e is RefusedException ? e.message : '',
+        statusCode: e is RefusedException ? e.statusCode : null,
         error: ApiError(message: e.toString()),
       );
     }

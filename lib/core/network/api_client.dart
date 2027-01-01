@@ -109,9 +109,11 @@ class ApiClient {
       throw Exception('Unexpected response format');
     } on DioException catch (e) {
       final message = _extractErrorMessage(e);
-      throw e.response?.data is Map
-          ? RefusedException(message)
-          : Exception(message);
+      final body = e.response?.data;
+      if (body is! Map) throw Exception(message);
+      final error = body['error'];
+      throw RefusedException(message,
+          statusCode: e.response?.statusCode, details: error is Map ? error['details'] : null);
     } catch (e) {
       throw Exception(e.toString());
     }

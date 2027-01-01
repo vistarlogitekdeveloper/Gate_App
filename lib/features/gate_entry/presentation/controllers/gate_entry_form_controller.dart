@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'entry_photo_sender.dart';
 import 'gate_entry_controller.dart';
+import 'waiting_entries_controller.dart';
 import '../../../../core/auth/session_controller.dart';
 import '../../../../core/auth/session_state.dart';
-import '../../../../core/platform/photo_shrink.dart';
+import '../../../../core/network/api_exceptions.dart';
 import '../../../approvals/data/approvals_repository.dart';
 import '../../../reports/data/audit_repository_impl.dart';
 import '../../data/gate_entry_repository_impl.dart';
 import '../../data/dto/create_gate_entry_request.dart';
 import '../../domain/models/gate_entry.dart';
-import '../../domain/usecases/upload_gate_entry_attachment_usecase.dart';
-import 'attachment_cache_controller.dart';
 
 class GateEntryFormController extends AsyncNotifier<void> {
   @override
@@ -116,65 +116,43 @@ class GateEntryFormController extends AsyncNotifier<void> {
           requestApproval: params['request_approval'] as bool?,
         );
 
-        final GateEntry? created;
-        try {
-          created = await ref
-              .read(gateEntryControllerProvider.notifier)
-              .createEntry(request);
-        } on EntryHeldForApproval catch (held) {
-          // Waits for the admin: the photo goes with it.
-          final hasPhoto = attachmentFileName != null &&
-              attachmentFileName.isNotEmpty &&
-              (attachmentPath != null || bytes != null);
-          var photoFailed = false;
-          if (hasPhoto) {
-            try {
-              final small = bytes == null
-                  ? null
-                  : await shrinkPhoto(attachmentFileName, bytes);
-              await ref.read(approvalsRepositoryProvider).uploadAttachment(
-                  held.heldEntryId,
-                  fileName: small?.name ?? attachmentFileName,
-                  filePath: small == null ? attachmentPath : null,
-                  bytes: small?.bytes ?? bytes);
-            } catch (_) {
-              photoFailed = true;
+        final result = await ref.read(waitingEntriesProvider.notifier).save(
+              request,
+              saveId: params['save_id'] as String,
+              sheetNo: _normalizeOptionalString(params['count_sheet_no']),
+              photoName: attachmentFileName,
+              photoPath: attachmentPath,
+              photoBytes: bytes,
+            );
+        switch (result) {
+          case EntryStored(:final entry):
+            createdEntry = entry;
+            if (entry.id.isNotEmpty) {
+              _keepPhoto(entry.id, attachmentFileName, attachmentPath, bytes,
+                  isNew: true);
             }
-          }
-          throw EntryHeldForApproval(held.heldEntryId, held.materials,
-              photoFailed: photoFailed, countSheetNo: held.countSheetNo);
+          case EntryHeld(:final held):
+            // Waits for the admin: the photo goes with it.
+            final hasPhoto = attachmentFileName != null &&
+                attachmentFileName.isNotEmpty &&
+                (attachmentPath != null || bytes != null);
+            final photoSent = !hasPhoto ||
+                (await ref.read(entryPhotoSenderProvider).sendToHeld(
+                        held.heldEntryId, attachmentFileName,
+                        path: attachmentPath, bytes: bytes))
+                    .arrived;
+            throw EntryHeldForApproval(held.heldEntryId, held.materials,
+                photoFailed: !photoSent, countSheetNo: held.countSheetNo);
+          case EntryRefused(:final reason):
+            // What the server said: "Duplicate challan detected", a missing
+            // material number. The guard corrects it here.
+            throw RefusedException(reason);
+          case EntryUnanswered(kept: true):
+            throw const EntryKeptOnDevice();
+          case EntryUnanswered(:final trouble):
+            throw RefusedException(trouble ??
+                'There was no answer from the server. Save again: it is not stored twice.');
         }
-
-        if (created == null) {
-          // Surface what the server actually said. createEntry() stores the
-          // server message on the controller state and returns null, so
-          // throwing a fixed string here replaced every real reason —
-          // "Backdated gate entries are not enabled", "Duplicate challan
-          // detected", a validation failure — with "Failed to create gate
-          // entry", which told the user nothing and made these impossible to
-          // diagnose from a screenshot.
-          final serverMessage =
-              ref.read(gateEntryControllerProvider).error?.trim();
-          throw Exception(
-            (serverMessage != null && serverMessage.isNotEmpty)
-                ? serverMessage
-                : 'Failed to create gate entry',
-          );
-        }
-        final saved = created;
-        createdEntry = saved;
-
-        if (saved.id.isNotEmpty) {
-          _keepPhoto(saved.id, attachmentFileName, attachmentPath, bytes,
-              isNew: true);
-        }
-
-        _fireAndForget(() => ref.read(auditRepositoryProvider).logAction(
-            userId,
-            role,
-            'Gate Entry',
-            'Create',
-            'User triggered ${params['gate_movement']} Entry for Challan ${(challanNos.isNotEmpty ? challanNos.join(', ') : primaryChallanNo)} (Vendor: ${params['vendor_name']})'));
       }
 
       // The list, in the background. A create has read it again already.
@@ -187,7 +165,9 @@ class GateEntryFormController extends AsyncNotifier<void> {
       return isUpdate ? null : createdEntry;
     } on EntryHeldForApproval {
       state = const AsyncData(null);
-      _fireAndForget(() => ref.read(approvalStatusProvider.notifier).refresh());
+      rethrow;
+    } on EntryKeptOnDevice {
+      state = const AsyncData(null);
       rethrow;
     } catch (e, st) {
       state = AsyncError(e, st);
@@ -209,51 +189,14 @@ class GateEntryFormController extends AsyncNotifier<void> {
   }
 
   /// Sends [unsentPhoto]. Null: it is there. Otherwise why not, and it can be
-  /// sent again. The second time it is first looked up: the photo may have
-  /// arrived and only the answer been lost.
+  /// sent again.
   Future<String?> sendPhoto() async {
     final photo = _unsentPhoto;
     if (photo == null) return null;
-    try {
-      if (photo.tried && await _photoArrived(photo)) {
-        _unsentPhoto = null;
-        return null;
-      }
-      if (!photo.tried) await photo.shrink();
-      photo.tried = true;
-      final response =
-          await ref.read(uploadGateEntryAttachmentUseCaseProvider).execute(
-                photo.gateEntryId,
-                fileName: photo.fileName,
-                filePath: photo.path,
-                bytes: photo.bytes,
-              );
-      if (!response.success) return response.message;
-      if (response.data != null) {
-        ref
-            .read(attachmentCacheProvider.notifier)
-            .addAttachment(photo.gateEntryId, response.data!);
-      }
-      _unsentPhoto = null;
-      return null;
-    } catch (_) {
-      return '';
-    }
-  }
-
-  Future<bool> _photoArrived(UnsentPhoto photo) async {
-    // An older entry may have had a photo of this name all along.
-    if (!photo.isNew) return false;
-    try {
-      final there = await ref
-          .read(gateEntryRepositoryProvider)
-          .getAttachments(photo.gateEntryId)
-          .timeout(const Duration(seconds: 5));
-      // Any photo is this one; the server stores it under a name of its own.
-      return there.data?.isNotEmpty ?? false;
-    } catch (_) {
-      return false;
-    }
+    final answer = await ref.read(entryPhotoSenderProvider).send(photo);
+    if (!answer.arrived) return answer.why;
+    _unsentPhoto = null;
+    return null;
   }
 
   void _fireAndForget(Future<void> Function() action) {
@@ -364,29 +307,8 @@ final gateEntryFormControllerProvider =
   GateEntryFormController.new,
 );
 
-/// A photo or document waiting to follow its gate entry.
-class UnsentPhoto {
-  UnsentPhoto(this.gateEntryId, this.fileName,
-      {this.path, this.bytes, required this.isNew});
-
-  final String gateEntryId;
-
-  /// Its gate entry was just created, so it has no other photo.
-  final bool isNew;
-  String fileName;
-  String? path;
-  List<int>? bytes;
-
-  /// It was sent at least once, with no good answer.
-  bool tried = false;
-
-  Future<void> shrink() async {
-    final whole = bytes;
-    if (whole == null) return;
-    final small = await shrinkPhoto(fileName, whole);
-    if (small == null) return;
-    fileName = small.name;
-    bytes = small.bytes;
-    path = null;
-  }
+/// There was no answer: the entry is on the device and goes to the server from
+/// there (waiting_entries_controller.dart).
+class EntryKeptOnDevice implements Exception {
+  const EntryKeptOnDevice();
 }

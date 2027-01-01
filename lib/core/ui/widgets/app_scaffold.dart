@@ -8,6 +8,7 @@ import '../../../features/vehicle_tracking/data/vtt_repository.dart';
 import '../../../features/stock/data/stock_repository.dart';
 import '../../../features/approvals/data/approvals_repository.dart';
 import '../../../features/approvals/presentation/approval_notice.dart';
+import '../../../features/gate_entry/presentation/waiting_entries_page.dart';
 import '../responsive.dart';
 import '../theme.dart';
 import 'logout_action.dart';
@@ -56,7 +57,10 @@ class AppScaffold extends ConsumerWidget {
         perms.canAny(const ['gate_entry.create', 'gate_entry.release_blocked']);
     final showBlockedList = approvals.enabled && perms.can('gate_entry.blocked_list');
     final badges = {if (approvals.badge > 0) 14: approvals.badge};
-    final child = ApprovalNotice(onOpen: () => onSelect(14), child: this.child);
+    final child = ApprovalNotice(
+      onOpen: () => onSelect(14),
+      child: WaitingEntriesBar(child: this.child),
+    );
     // Without the main screens (Supervisor and Put Away by default) a person
     // sees only their own: Dock & Check (10), Put Away (11), and Vehicle
     // Tracking when it is on.
