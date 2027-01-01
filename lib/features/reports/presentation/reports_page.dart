@@ -2203,7 +2203,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
 
   Color _statusColor(String status) {
     final key = status.toLowerCase();
-    if (key.contains('match')) return Colors.green;
+    if (key == 'matched') return Colors.green;
     if (key.contains('approved') || key.contains('resolved')) return Colors.green;
     if (key.contains('closed') || key.contains('done')) return Colors.grey;
     if (key.contains('pending')) return Colors.orange;
