@@ -6,6 +6,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gate_reco_app/features/gate_entry/domain/models/count_sheet.dart';
 import 'package:gate_reco_app/features/gate_entry/domain/models/gate_entry.dart';
 import 'package:gate_reco_app/features/gate_entry/domain/models/gate_entry_item.dart';
 import 'package:gate_reco_app/features/gate_entry/domain/services/count_sheet_pdf_service.dart';
@@ -68,6 +69,21 @@ void main() {
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(bytes.length, greaterThan(20000), reason: 'carries the logo images');
     await _maybeWrite('count-sheet-knorr.pdf', bytes);
+  });
+
+  test('the yearly number (CY27/00001) fits its box, and makes a file name without a slash', () async {
+    final bytes = await CountSheetPdfService.build(
+      countSheetNo: 'CY27/00001',
+      entries: _entries(),
+      orgCode: 'KB',
+      orgName: 'Knorr-Bremse',
+      printedBy: 'Asha Admin',
+    );
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    await _maybeWrite('count-sheet-year.pdf', bytes);
+
+    expect(countSheetFileName('CY27/00001', 'pdf'), 'Count-Sheet-CY27-00001.pdf');
+    expect(countSheetFileName('14905', 'xlsx'), 'Count-Sheet-14905.xlsx');
   });
 
   test('the Knorr-Bremse logo only on Knorr-Bremse sheets', () async {

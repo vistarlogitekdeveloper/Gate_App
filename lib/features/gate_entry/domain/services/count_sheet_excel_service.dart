@@ -1,6 +1,7 @@
 import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
 
+import '../models/count_sheet.dart';
 import '../models/count_sheet_locations.dart';
 import '../models/gate_entry.dart';
 import 'count_sheet_pdf_service.dart';
@@ -323,6 +324,6 @@ class CountSheetExcelService {
     };
     widths.forEach((c, w) => sh.setColumnWidth(c >= 2 ? c + shift : c, w));
     if (withSuggestions) sh.setColumnWidth(2, 22.0);
-    return excel.save(fileName: 'Count-Sheet-$countSheetNo.xlsx') ?? const [];
+    return excel.save(fileName: countSheetFileName(countSheetNo, 'xlsx')) ?? const [];
   }
 }
