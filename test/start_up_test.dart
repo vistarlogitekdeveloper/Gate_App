@@ -120,6 +120,9 @@ void main() {
     }
     expect(place(c), isNot(anyOf('', '/login')));
     expect(find.byType(LoginPage), findsNothing);
+    // The signed-in app refreshes permissions and approvals on timers, and the
+    // tear-down that would cancel them comes after the check for pending ones.
+    c.dispose();
     await finish(tester);
   });
 
