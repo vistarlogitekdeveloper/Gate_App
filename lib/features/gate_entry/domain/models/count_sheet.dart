@@ -142,3 +142,8 @@ class CountSheetAppendTarget {
     this.inward = true,
   });
 }
+
+/// A file name for a count sheet: CY27/00001 -> Count-Sheet-CY27-00001.pdf.
+/// The number has a slash, which no file name may have.
+String countSheetFileName(String countSheetNo, String extension) =>
+    'Count-Sheet-${countSheetNo.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-')}.$extension';

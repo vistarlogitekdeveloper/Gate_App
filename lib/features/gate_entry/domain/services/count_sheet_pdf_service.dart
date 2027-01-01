@@ -386,8 +386,12 @@ class CountSheetPdfService {
                   style: pw.TextStyle(
                       fontSize: 8, fontWeight: pw.FontWeight.bold, letterSpacing: 1, color: _brand)),
               pw.SizedBox(height: 2),
-              pw.Text(countSheetNo,
-                  style: pw.TextStyle(fontSize: 30, fontWeight: pw.FontWeight.bold, color: _ink)),
+              // CY27/00001 is wider than the box at this size: made to fit.
+              pw.FittedBox(
+                fit: pw.BoxFit.scaleDown,
+                child: pw.Text(countSheetNo,
+                    style: pw.TextStyle(fontSize: 30, fontWeight: pw.FontWeight.bold, color: _ink)),
+              ),
               pw.SizedBox(height: 4),
               pw.BarcodeWidget(
                 barcode: pw.Barcode.code128(),

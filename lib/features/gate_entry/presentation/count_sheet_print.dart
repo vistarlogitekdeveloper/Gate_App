@@ -12,6 +12,7 @@ import '../../../core/network/dio_provider.dart';
 import '../../../core/ui/widgets/progress_dialog.dart';
 import '../../reports/domain/services/export_file_helper.dart';
 import '../data/gate_entry_repository_impl.dart';
+import '../domain/models/count_sheet.dart';
 import '../domain/models/count_sheet_locations.dart';
 import '../domain/models/gate_entry.dart';
 import '../domain/services/count_sheet_excel_service.dart';
@@ -20,7 +21,7 @@ import '../domain/services/count_sheet_pdf_service.dart';
 // Viewing and printing a count sheet (the Receipt and Put Away Sheet), from
 // the Count Sheets screens and right after a gate entry is saved.
 
-String _fileName(String countSheetNo) => 'Count-Sheet-$countSheetNo.pdf';
+String _fileName(String countSheetNo) => countSheetFileName(countSheetNo, 'pdf');
 
 /// Where each item went (put away) or the suggested LX02 bins. Null when the
 /// server cannot say (an older server, no rights): the sheet prints without.
@@ -117,7 +118,7 @@ Future<void> downloadCountSheetExcel(
       label: 'Preparing count sheet...',
     );
     await getExportFileHelper().saveAndShare(
-      fileName: 'Count-Sheet-$countSheetNo.xlsx',
+      fileName: countSheetFileName(countSheetNo, 'xlsx'),
       bytes: bytes,
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
