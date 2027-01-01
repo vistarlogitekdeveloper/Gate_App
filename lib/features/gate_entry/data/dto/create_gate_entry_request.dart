@@ -72,6 +72,8 @@ class CreateGateEntryRequest {
     this.appendToCountSheet,
     this.vehicleReportId,
     this.requestApproval,
+    this.clientSaveId,
+    this.waitedSeconds,
   });
 
   final String gateMovement;
@@ -111,6 +113,38 @@ class CreateGateEntryRequest {
   /// blocked material is refused by the server, nothing is stored.
   final bool? requestApproval;
 
+  /// This save's own id, the same each time it is sent: the server stores it once.
+  /// An older server ignores it, and refuses the second one as a duplicate invoice.
+  final String? clientSaveId;
+
+  /// How long the entry lay on the device. The server gives it the time it was
+  /// saved, not the time it arrives.
+  final int? waitedSeconds;
+
+  CreateGateEntryRequest sentAs(String clientSaveId, {required int waitedSeconds}) =>
+      CreateGateEntryRequest(
+        gateMovement: gateMovement,
+        vendorCode: vendorCode,
+        vendorName: vendorName,
+        invoiceEntries: invoiceEntries,
+        challanNo: challanNo,
+        challanNos: challanNos,
+        lrNumber: lrNumber,
+        driverContactNo: driverContactNo,
+        vehicleNo: vehicleNo,
+        transporterName: transporterName,
+        items: items,
+        noOfLineItems: noOfLineItems,
+        remark: remark,
+        gateTimestamp: gateTimestamp,
+        countSheetId: countSheetId,
+        appendToCountSheet: appendToCountSheet,
+        vehicleReportId: vehicleReportId,
+        requestApproval: requestApproval,
+        clientSaveId: clientSaveId,
+        waitedSeconds: waitedSeconds,
+      );
+
   factory CreateGateEntryRequest.fromJson(Map<String, dynamic> json) {
     return CreateGateEntryRequest(
       gateMovement: (json['gateMovement'] ?? '').toString(),
@@ -128,7 +162,7 @@ class CreateGateEntryRequest {
           .toList(),
       lrNumber: (json['lrNumber'] ?? '').toString(),
       driverContactNo: (json['driverContactNo'] ?? '').toString(),
-      vehicleNo: (json['vehicleNo'] ?? '').toString(),
+      vehicleNo: (json['vehicleNo'] ?? json['vehicleNumber'] ?? '').toString(),
       transporterName: (json['transporterName'] ?? '').toString(),
       items: (json['items'] as List<dynamic>? ?? const [])
           .map(
@@ -147,6 +181,8 @@ class CreateGateEntryRequest {
       vehicleReportId: _readNullableString(
           json, const ['vehicleReportId', 'vehicle_report_id']),
       requestApproval: json['requestApproval'] is bool ? json['requestApproval'] as bool : null,
+      clientSaveId: _readNullableString(json, const ['clientSaveId']),
+      waitedSeconds: _readInt(json, const ['waitedSeconds']),
     );
   }
 
@@ -159,6 +195,8 @@ class CreateGateEntryRequest {
       // material); without this the server answers with an error instead.
       'acceptsHold': true,
       if (requestApproval != null) 'requestApproval': requestApproval,
+      if (clientSaveId != null) 'clientSaveId': clientSaveId,
+      if (waitedSeconds != null) 'waitedSeconds': waitedSeconds,
     };
 
     // Omitted entirely unless an admin picked a date — the server treats a

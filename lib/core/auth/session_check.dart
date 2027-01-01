@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/gate_entry/data/waiting_entries_store.dart';
 import '../ui/widgets/s_orbit_loader.dart';
 import 'session_controller.dart';
 import 'session_state.dart';
@@ -54,6 +55,7 @@ class _Unreachable extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
+            const _KeptEntries(),
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: session.retryRestore,
@@ -70,4 +72,36 @@ class _Unreachable extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Entries saved while the server could not be reached are still here, though
+/// the app cannot open to show them.
+class _KeptEntries extends ConsumerStatefulWidget {
+  const _KeptEntries();
+
+  @override
+  ConsumerState<_KeptEntries> createState() => _KeptEntriesState();
+}
+
+class _KeptEntriesState extends ConsumerState<_KeptEntries> {
+  late final _kept = ref.read(waitingEntriesStoreProvider).all();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: _kept,
+        builder: (context, kept) {
+          final waiting = kept.data?.where((e) => e.isWaiting).length ?? 0;
+          if (waiting == 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              waiting == 1
+                  ? '1 gate entry is kept on this device and is sent then. Do not enter it again.'
+                  : '$waiting gate entries are kept on this device and are sent then. Do not enter them again.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          );
+        },
+      );
 }

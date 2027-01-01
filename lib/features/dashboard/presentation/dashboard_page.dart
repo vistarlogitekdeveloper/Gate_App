@@ -183,7 +183,7 @@ class DashboardPage extends ConsumerWidget {
                     case 'theme':
                       ref.read(themeControllerProvider.notifier).cycle();
                     case 'logout':
-                      ref.read(sessionControllerProvider.notifier).logout();
+                      signOut(context, ref);
                   }
                 },
                 itemBuilder: (_) => [

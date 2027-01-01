@@ -3,11 +3,8 @@ import '../../domain/models/gate_entry.dart';
 import '../../domain/models/gate_entry_summary.dart';
 import '../../domain/models/gate_entry_query.dart';
 import '../../domain/usecases/get_gate_entries_usecase.dart';
-import '../../domain/usecases/create_gate_entry_usecase.dart';
 import '../../domain/usecases/gate_entry_actions_usecase.dart';
 import '../../domain/usecases/gate_out_usecase.dart';
-import '../../data/dto/create_gate_entry_request.dart';
-import '../../../approvals/data/approvals_repository.dart';
 import '../../../../core/network/api_response.dart';
 import '../../../../core/network/pagination_model.dart';
 
@@ -58,7 +55,6 @@ final gateEntryControllerProvider =
   return GateEntryController(
     ref: ref,
     getGateEntriesUseCase: ref.read(getGateEntriesUseCaseProvider),
-    createGateEntryUseCase: ref.read(createGateEntryUseCaseProvider),
     verifyGateEntryUseCase: ref.read(verifyGateEntryUseCaseProvider),
     approveGateEntryUseCase: ref.read(approveGateEntryUseCaseProvider),
     closeGateEntryUseCase: ref.read(closeGateEntryUseCaseProvider),
@@ -68,7 +64,6 @@ final gateEntryControllerProvider =
 
 class GateEntryController extends StateNotifier<GateEntryState> {
   final GetGateEntriesUseCase _getGateEntriesUseCase;
-  final CreateGateEntryUseCase _createGateEntryUseCase;
   final VerifyGateEntryUseCase _verifyGateEntryUseCase;
   final ApproveGateEntryUseCase _approveGateEntryUseCase;
   final CloseGateEntryUseCase _closeGateEntryUseCase;
@@ -77,13 +72,11 @@ class GateEntryController extends StateNotifier<GateEntryState> {
   GateEntryController({
     required Ref ref,
     required GetGateEntriesUseCase getGateEntriesUseCase,
-    required CreateGateEntryUseCase createGateEntryUseCase,
     required VerifyGateEntryUseCase verifyGateEntryUseCase,
     required ApproveGateEntryUseCase approveGateEntryUseCase,
     required CloseGateEntryUseCase closeGateEntryUseCase,
     required GateOutUseCase gateOutUseCase,
   })  : _getGateEntriesUseCase = getGateEntriesUseCase,
-        _createGateEntryUseCase = createGateEntryUseCase,
         _verifyGateEntryUseCase = verifyGateEntryUseCase,
         _approveGateEntryUseCase = approveGateEntryUseCase,
         _closeGateEntryUseCase = closeGateEntryUseCase,
@@ -111,29 +104,23 @@ class GateEntryController extends StateNotifier<GateEntryState> {
       {Object? query = _queryNotProvided,
       int? page,
       int? limit,
-      bool? usePagination,
       bool refresh = false}) async {
     final baseQuery = identical(query, _queryNotProvided)
         ? state.activeQuery
         : query as GateEntryQuery?;
-    final shouldPaginate = usePagination ?? true;
     // Turning the page: the counts are for all entries and shown already.
     final turnsPage = !refresh &&
         page != null &&
         page > 1 &&
         page != state.pagination?.page &&
         state.summary.total > 0;
-    final effectiveQuery = shouldPaginate
-        ? (baseQuery ?? const GateEntryQuery()).copyWith(
-            page: refresh ? 1 : (page ?? baseQuery?.page ?? state.pagination?.page ?? 1),
-            limit: _normalizeLimit(limit ?? baseQuery?.limit ?? state.pagination?.limit ?? 20),
-            withSummary: !turnsPage,
-          )
-        : (baseQuery ?? const GateEntryQuery()).copyWith(
-            page: null,
-            limit: null,
-            withSummary: true,
-          );
+    // Always a page. Without one the server sent every entry there is, which
+    // happened after a list that failed to load.
+    final effectiveQuery = (baseQuery ?? const GateEntryQuery()).copyWith(
+      page: refresh ? 1 : (page ?? baseQuery?.page ?? state.pagination?.page ?? 1),
+      limit: _normalizeLimit(limit ?? baseQuery?.limit ?? state.pagination?.limit ?? 20),
+      withSummary: !turnsPage,
+    );
 
     final seq = ++_requestSeq;
     state = state.copyWith(isLoading: true, error: null);
@@ -313,28 +300,8 @@ class GateEntryController extends StateNotifier<GateEntryState> {
       ? entry.id
       : '${entry.gateEntryNo}|${entry.challanNo}';
 
-  void showAllEntries() {
-    fetchEntries(query: null, usePagination: false);
-  }
-
-  Future<GateEntry?> createEntry(CreateGateEntryRequest request) async {
-    state = state.copyWith(isLoading: true, error: null);
-
-    final response = await _createGateEntryUseCase.execute(request);
-
-    if (response.success && response.data != null) {
-      _scheduleBackgroundRefresh();
-      return response.data!;
-    }
-    // Not an error of this list: the form says it waits for the admin.
-    final held = response.error?.details;
-    if (held is EntryHeldForApproval) {
-      state = state.copyWith(isLoading: false, error: null);
-      throw held;
-    }
-    state = state.copyWith(isLoading: false, error: response.message);
-    return null;
-  }
+  /// An entry was saved: the list reads itself again.
+  void entryStored() => _scheduleBackgroundRefresh();
 
   Future<bool> verifyEntry(String id) async {
     return _handleActionVoid(

@@ -30,10 +30,24 @@ class ServerException extends ApiException {
 /// shown. Without an answer there is only a technical text. Reads like the
 /// plain Exception it stands in for.
 class RefusedException implements Exception {
-  RefusedException(this.message);
+  RefusedException(this.message, {this.statusCode, this.details});
 
   final String message;
+  final int? statusCode;
+
+  /// `error.details` of the answer, e.g. `{code: MATERIAL_BLOCKED}`.
+  final Object? details;
 
   @override
   String toString() => 'Exception: $message';
 }
+
+/// The server's own no, by [status] and `error.details`. No answer, signed out,
+/// too busy, still at it, broken down: those say nothing about what was sent,
+/// which may be sent again.
+bool isRefusal(int? status, Object? details) =>
+    status != null &&
+    status >= 400 &&
+    status < 500 &&
+    !const {401, 408, 425, 429}.contains(status) &&
+    !(details is Map && details['code'] == 'SAVE_IN_PROGRESS');

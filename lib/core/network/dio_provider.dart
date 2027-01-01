@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/env.dart';
@@ -28,7 +29,7 @@ final dioProvider = Provider<Dio>((ref) {
   // megabyte-sized payloads don't stall the UI thread.
   dio.transformer = BackgroundTransformer();
 
-  if (Env.isDebug) {
+  if (kDebugMode) {
     dio.interceptors.add(LogInterceptor(
       request: true,
       requestBody: false,
