@@ -17,14 +17,18 @@ samples, guidance on mobile development, and a full API reference.
 
 ## Which server
 
-A build talks to production unless it is given another server:
+A debug run talks to production unless it is given another server. A release
+build has no default: it stops without an address.
 
     flutter build web --release --dart-define=API_BASE_URL=https://uat-api.vistarlogitek.com
     flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:5000
 
 `/api/v1/gate` is added when the address has no path. Such a build says
-"Test server: ..." at the top of every page. The live website is built without it
-(`lib/core/config/env.dart`).
+"Test server: ..." at the top of every page (`lib/core/config/env.dart`).
+
+The website is built by Cloudflare with `bash cf-build.sh` (the build command in
+its dashboard): `yash-feature` talks to production, every other branch to UAT;
+the build variable `API_BASE_URL` (only `https://host`) overrides both.
 
 ## Usage analytics (event tracker)
 
@@ -35,12 +39,9 @@ Console under Analytics > Event tracker.
 **Off unless the build gets both `ET_APP_ID` and `ET_WRITE_KEY`**; without them
 nothing is initialised and the app behaves exactly as before. To switch it on:
 
-- Web (Cloudflare Workers Builds, build command set in the Cloudflare
-  dashboard): add the build variables `ET_APP_ID=gate_app` and `ET_WRITE_KEY`,
-  and append
-  ` --dart-define=ET_APP_ID=$ET_APP_ID --dart-define=ET_WRITE_KEY=$ET_WRITE_KEY`
-  to the `flutter build web` command.
-- APK: `flutter build apk --release --dart-define=ET_APP_ID=gate_app --dart-define=ET_WRITE_KEY=wk_...`
+- Web (Cloudflare Workers Builds): add the build variables
+  `ET_APP_ID=gate_app` and `ET_WRITE_KEY`; `cf-build.sh` passes them on.
+- APK: `flutter build apk --release --dart-define=API_BASE_URL=https://api.vistarlogitek.com --dart-define=ET_APP_ID=gate_app --dart-define=ET_WRITE_KEY=wk_...`
 
 Register the app and get its write key in the Platform Console, Settings >
 Event tracker. Events go to the host of `Env.baseUrl` (a UAT build reports to
