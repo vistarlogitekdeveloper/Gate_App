@@ -20,7 +20,11 @@ typedef _SheetData = ({
 typedef ExportProgress = void Function(int rowsWritten, int totalRows);
 
 class ReportExportService {
-  final ExportFileHelper _fileHelper = getExportFileHelper();
+  /// [fileHelper] takes the finished file; tests pass their own.
+  ReportExportService({ExportFileHelper? fileHelper})
+      : _fileHelper = fileHelper ?? getExportFileHelper();
+
+  final ExportFileHelper _fileHelper;
 
   /// Maximum number of rows a PDF export will render.
   ///
@@ -545,7 +549,7 @@ _SheetData _buildGrnReconExcelRows(List<GrnReconReportItem> data) {
       item.matchedStatus ?? '',
       item.quantityDiff?.toString() ?? '',
       item.vendorName ?? '',
-      item.reconciledAt ?? '',
+      gateEntryDateLabel(item.reconciledAt),
       item.srNo ?? '',
       item.remarks ?? '',
       item.duplicateReference ?? '',
@@ -589,7 +593,8 @@ _SheetData _buildGrnReconExcelRows(List<GrnReconReportItem> data) {
   return (sheetName: sheetName, headers: headers, rows: rows);
 }
 
-/// "01 Dec 2026, 12:58 PM" in local time; '' when there is no gate entry.
+/// A server time for the GRN report: "01 Dec 2026, 12:58 PM" in local time;
+/// '' when there is none.
 String gateEntryDateLabel(String? iso) {
   final d = iso == null || iso.isEmpty ? null : DateTime.tryParse(iso);
   return d == null ? '' : DateFormat('dd MMM yyyy, hh:mm a').format(d.toLocal());
@@ -626,7 +631,7 @@ Future<Uint8List> _buildGrnReconPdfBytes(
                 item.matchedStatus ?? '',
                 item.quantityDiff?.toString() ?? '',
                 item.vendorName ?? item.vendor ?? '',
-                item.reconciledAt ?? '',
+                gateEntryDateLabel(item.reconciledAt),
                 item.material ?? item.materialDescription ?? '',
                 item.mdr ?? '',
                 item.remarks ?? '',

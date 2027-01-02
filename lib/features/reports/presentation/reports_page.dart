@@ -1400,7 +1400,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   DataCell(Text(e.challanNo)),
                   DataCell(Text(e.poNumber)),
                   DataCell(Text(e.lrNo.isEmpty ? '-' : e.lrNo)),
-                  DataCell(Text(_kListDateFormat.format(e.date))),
+                  DataCell(Text(_kListDateFormat.format(e.date.toLocal()))),
                   DataCell(Text(e.material)),
                   DataCell(Text(e.qty.toString())),
                   DataCell(Text(e.vendor)),
@@ -1541,7 +1541,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      _kListDateFormat.format(e.date),
+                      _kListDateFormat.format(e.date.toLocal()),
                       style: TextStyle(
                         fontSize: 11,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1756,7 +1756,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                   )),
                   DataCell(Text(e.quantityDiff?.toString() ?? '')),
                   DataCell(Text(e.vendorName ?? '')),
-                  DataCell(Text(e.reconciledAt ?? '')),
+                  DataCell(Text(_formatApiDate(e.reconciledAt ?? ''))),
                   DataCell(Text(e.srNo ?? '')),
                   DataCell(Text(e.remarks ?? '')),
                   DataCell(Text(e.duplicateReference ?? '')),
@@ -2051,7 +2051,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                     label: e.status,
                     color: _statusColor(e.status),
                   )),
-                  DataCell(Text(_kListDateFormat.format(e.createdAt))),
+                  DataCell(Text(_kListDateFormat.format(e.createdAt.toLocal()))),
                 ]),
               )
               .toList(),
@@ -2192,7 +2192,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
                 context,
                 icon: Icons.calendar_today_outlined,
                 label: 'Created',
-                value: _kDayDateFormat.format(e.createdAt),
+                value: _kDayDateFormat.format(e.createdAt.toLocal()),
               ),
             ],
           ),
