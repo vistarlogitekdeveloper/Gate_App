@@ -1,10 +1,24 @@
+/// A release build has to be told its server. Without
+/// `--dart-define=API_BASE_URL=...` it does not compile; before, it quietly
+/// used production. Debug runs and tests keep the default below.
+class ReleaseNeedsAddress {
+  const ReleaseNeedsAddress()
+    : assert(
+        !const bool.fromEnvironment('dart.vm.product') ||
+            const String.fromEnvironment('API_BASE_URL') != '',
+        'No server address. Build with cf-build.sh, or add '
+        '--dart-define=API_BASE_URL=https://<host>',
+      );
+}
+
+const releaseNeedsAddress = ReleaseNeedsAddress();
+
 class Env {
   static const String production = 'https://api.vistarlogitek.com/api/v1/gate';
 
-  /// The server this build talks to: production, unless the build is given
-  /// another one (UAT, or one on this computer):
+  /// The server this build talks to, for example:
   ///   --dart-define=API_BASE_URL=https://uat-api.vistarlogitek.com
-  /// The live website is built without it.
+  /// A debug run without it uses production; a release build refuses.
   static final String baseUrl =
       addressFrom(const String.fromEnvironment('API_BASE_URL'));
 
